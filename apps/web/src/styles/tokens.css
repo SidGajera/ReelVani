@@ -1,0 +1,20 @@
+/* 85 / 10 / 5 design system (see docs/DESIGN.md). One orange primary button per screen. */
+:root {
+  --bg: #F6F6F4;          /* 85% stone */
+  --surface: #FFFFFF;
+  --ink: #111827;
+  --ink-2: #4B5563;
+  --ink-3: #6B7280;
+  --line: #E5E7EB;
+  --brand: #F97316;       /* 5% primary action only */
+  --accent: #6D28D9;      /* 10% AI and trust accents */
+  --ok: #059669;
+  --gold: #E8A317;        /* Kesar captions */
+  --stage: #0B0F19;       /* obsidian, only around the video stage */
+  --shadow-card: 0 8px 30px rgba(17, 24, 39, .05);
+  --radius-card: 20px;
+  --font-heading: "Nunito", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-gu: "Noto Sans Gujarati", sans-serif;
+  --font-hi: "Noto Sans Devanagari", sans-serif;
+}

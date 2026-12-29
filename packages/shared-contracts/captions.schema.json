@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reelvani/captions.schema.json",
+  "title": "Captions",
+  "description": "Word-level timestamps produced by seg-captions, consumed by seg-editor to burn captions and write the SRT.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "language", "words"],
+  "properties": {
+    "version": { "const": 1 },
+    "language": { "enum": ["gu", "hi", "mr", "en"] },
+    "words": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "start_ms", "end_ms"],
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "start_ms": { "type": "integer", "minimum": 0 },
+          "end_ms": { "type": "integer", "minimum": 0 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    }
+  }
+}

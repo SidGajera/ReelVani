@@ -1,0 +1,40 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: reelvani_test }
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      TEST_DATABASE_URL: mysql+pymysql://root:root@127.0.0.1:3306/reelvani_test?charset=utf8mb4
+      DATABASE_URL: mysql+pymysql://root:root@127.0.0.1:3306/reelvani_test?charset=utf8mb4
+      APP_ENV: test
+    defaults: { run: { working-directory: apps/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: ruff check .
+      - run: alembic upgrade head && alembic downgrade base && alembic upgrade head
+      - run: pytest -q
+      - run: pip-audit
+  repo-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_env_names.py
+      - name: no hardcoded URLs outside config and urls
+        run: |
+          ! grep -rEn "https?://|localhost|127\.0\.0\.1" apps/api/app apps/web/src segments --include='*.py' --include='*.ts' --include='*.tsx' \
+            | grep -vE "core/config.py|core/urls.py|lib/env.ts|lib/urls.ts|schema.json|# noqa|//.*sample" || (echo "hardcoded URL found" && exit 1)
+      - name: no direct fetch to API outside api-client
+        run: |
+          ! grep -rEn "fetch\(" apps/web/src --include='*.ts' --include='*.tsx' | grep -v "lib/api-client.ts" || (echo "use api-client" && exit 1)
+      - name: no em dashes in copy and docs
+        run: "! grep -rln $'\\u2014' apps docs README.md || (echo 'em dash found' && exit 1)"

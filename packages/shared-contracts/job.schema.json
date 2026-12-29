@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reelvani/job.schema.json",
+  "title": "EditJob",
+  "description": "Contract between api and segments for one video edit and render job. Frozen: only add optional fields, bump version for breaking changes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "job_id", "tenant_id", "source", "language", "operations", "outputs"],
+  "properties": {
+    "version": { "const": 1 },
+    "job_id": { "type": "string", "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$" },
+    "tenant_id": { "type": "string", "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["storage_key", "mime", "bytes", "duration_ms"],
+      "properties": {
+        "storage_key": { "type": "string", "pattern": "^[a-z0-9_./-]{1,255}$", "not": { "pattern": "\\.\\.|^/" } },
+        "mime": { "enum": ["video/mp4", "video/quicktime"] },
+        "bytes": { "type": "integer", "minimum": 1, "maximum": 209715200 },
+        "duration_ms": { "type": "integer", "minimum": 1000, "maximum": 90000 }
+      }
+    },
+    "language": { "enum": ["gu", "hi", "mr", "en"] },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["trim_dead_air", "captions", "loudness_normalize", "color_grade_warm"] }
+    },
+    "outputs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["reel_mp4", "cover_jpg", "captions_srt", "square_mp4", "audio_mp3"] }
+    },
+    "brand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "business_name": { "type": "string", "maxLength": 80 },
+        "tint": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "logo_storage_key": { "type": "string", "pattern": "^[a-z0-9_./-]{1,255}$" }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "timeout_seconds": { "type": "integer", "minimum": 30, "maximum": 1800, "default": 300 } }
+    }
+  }
+}

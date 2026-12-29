@@ -1,0 +1,14 @@
+{
+  "name": "reelvani-web",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "gen:api": "openapi-typescript $API_INTERNAL_URL/openapi.json -o src/lib/api-types.ts"
+  },
+  "note": "Step 1 scaffolds Next.js and fills dependencies. This file is a placeholder so the scripts are agreed up front."
+}
