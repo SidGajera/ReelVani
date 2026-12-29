@@ -11,6 +11,37 @@ function csrf(): string {
   return document.cookie.split("; ").find((c) => c.startsWith("csrf="))?.split("=")[1] ?? "";
 }
 
+import type { BusinessDetailsInput } from "./validation/business";
+
+export type SaveBusinessDetailsResult =
+  | {
+      connected: false;
+      endpoint: string;
+      method: "POST";
+      payload: BusinessDetailsInput;
+    }
+  | {
+      connected: true;
+      publicId: string;
+      payload: BusinessDetailsInput;
+    };
+
+/**
+ * Typed submit helper for P1-01 business details.
+ * Step 1 intentionally does not wire this to a live API endpoint yet.
+ */
+export async function saveBusinessDetails(
+  input: BusinessDetailsInput,
+): Promise<SaveBusinessDetailsResult> {
+  await Promise.resolve();
+  return {
+    connected: false,
+    endpoint: "/api/v1/brand",
+    method: "POST",
+    payload: input,
+  };
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
