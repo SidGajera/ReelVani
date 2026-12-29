@@ -4,6 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 fail() { echo "ERROR: $1" >&2; exit 1; }
 
+[ -f "$ROOT/.env" ] || fail ".env missing. Run: cp .env.example .env and fill your MySQL password."
+[ -d "$ROOT/apps/web/node_modules/next" ] || fail "Web app not scaffolded yet. Run Step 1 in docs/PROMPT_REELVANI.md first."
 command -v mysqladmin >/dev/null || fail "mysqladmin not found. Install MySQL 8.4."
 mysqladmin ping --silent || fail "MySQL is not running. Start it first."
 

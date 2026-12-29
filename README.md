@@ -27,6 +27,12 @@ reelvani/
 ├── .env.example  .gitignore  AGENTS.md  CLAUDE.md
 ```
 
+## Local setup (verified order)
+1. `git init && git add . && git commit -m "chore: initial scaffold"` then `cp .env.example .env` (leave MEDIA_ROOT as is, set your MySQL password in DATABASE_URL)
+2. Create the MySQL database and user (docs/DATABASE.md), then in `apps/api`: `python -m venv .venv`, activate it (Windows: `.venv\Scripts\activate`), `pip install -r requirements.txt`, `alembic upgrade head`, `pytest`
+3. `apps/web` has no Next.js yet. `npm install` does nothing until Step 1 scaffolds it. `scripts/dev.sh` refuses to run until then.
+4. Repo checks from the root: `python scripts/check_env_names.py`, `python scripts/verify_media.py` (needs the database from step 2)
+
 ## Run the API tests that need no database
 ```
 cd apps/api && pip install -r requirements.txt && pytest -q

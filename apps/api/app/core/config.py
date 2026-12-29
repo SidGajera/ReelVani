@@ -3,17 +3,19 @@
 Fails fast at boot. In production every URL must exist, be https and not point to localhost.
 """
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_ROOT = Path(__file__).resolve().parents[4]  # repo root, so .env works from any folder
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}  # noqa: S104
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=(".env", ".env.local"), extra="ignore")
+    model_config = SettingsConfigDict(env_file=(_ROOT / ".env", _ROOT / ".env.local"), extra="ignore")
 
     app_env: Literal["development", "staging", "production", "test"] = "development"
 
