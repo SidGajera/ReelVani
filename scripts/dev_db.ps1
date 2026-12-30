@@ -11,6 +11,7 @@ param(
   [string]$OwnerRole = "reelvani_owner",
   [string]$AppRole = "reelvani_app",
   [string]$WorkerRole = "reelvani_worker",
+  [string]$OutboxRole = "reelvani_outbox",
   [string]$ReadonlyRole = "dev_readonly"
 )
 
@@ -54,6 +55,7 @@ $adminPw    = Read-PlainSecret "Enter PostgreSQL '$AdminUser' password" $env:PGP
 $ownerPw    = Read-PlainSecret "Choose password for '$OwnerRole'" $env:OWNER_PASSWORD
 $appPw      = Read-PlainSecret "Choose password for '$AppRole'" $env:APP_PASSWORD
 $workerPw   = Read-PlainSecret "Choose password for '$WorkerRole'" $env:WORKER_PASSWORD
+$outboxPw   = Read-PlainSecret "Choose password for '$OutboxRole'" $env:OUTBOX_PASSWORD
 $readonlyPw = Read-PlainSecret "Choose password for local-only '$ReadonlyRole'" $env:READONLY_PASSWORD
 
 $oldPgPw = $env:PGPASSWORD
@@ -69,6 +71,9 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$AppRole') \gexec
 SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD %L', '$WorkerRole', '$($workerPw.Replace("'","''"))')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$WorkerRole') \gexec
 
+SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD %L', '$OutboxRole', '$($outboxPw.Replace("'","''"))')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$OutboxRole') \gexec
+
 SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD %L', '$ReadonlyRole', '$($readonlyPw.Replace("'","''"))')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$ReadonlyRole') \gexec
 "@
@@ -82,7 +87,18 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$ReadonlyRole') \gexec
 
     $grantsSql = @"
 ALTER SCHEMA public OWNER TO "$OwnerRole";
-GRANT USAGE ON SCHEMA public TO "$AppRole", "$WorkerRole", "$ReadonlyRole";
+GRANT USAGE ON SCHEMA public TO "$AppRole", "$WorkerRole", "$OutboxRole", "$ReadonlyRole";
+DO `$`$
+BEGIN
+  IF to_regclass('public.outbox_events') IS NOT NULL THEN
+    GRANT SELECT, UPDATE ON TABLE public.outbox_events TO "$OutboxRole";
+    DROP POLICY IF EXISTS outbox_events_dispatcher_rw ON public.outbox_events;
+    CREATE POLICY outbox_events_dispatcher_rw ON public.outbox_events
+      FOR ALL TO "$OutboxRole"
+      USING (true)
+      WITH CHECK (true);
+  END IF;
+END `$`$;
 ALTER DEFAULT PRIVILEGES FOR ROLE "$OwnerRole" IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "$AppRole";
 ALTER DEFAULT PRIVILEGES FOR ROLE "$OwnerRole" IN SCHEMA public
@@ -99,7 +115,8 @@ CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
   psql -v ON_ERROR_STOP=1 -h $PgHost -p $PgPort -U $AdminUser -d postgres -c "SELECT rolname, rolbypassrls FROM pg_roles WHERE rolname LIKE 'reelvani%' OR rolname = '$ReadonlyRole' ORDER BY rolname;"
   Write-Host "Done. Databases created: $DbName, $TestDbName"
   Write-Host "Update .env DATABASE_URL and TEST_DATABASE_URL to postgresql+asyncpg://${AppRole}:<password>@${PgHost}:${PgPort}/<db>"
+  Write-Host "Update .env OUTBOX_DATABASE_URL to postgresql+asyncpg://${OutboxRole}:<password>@${PgHost}:${PgPort}/${DbName}"
 } finally {
   $env:PGPASSWORD = $oldPgPw
-  $adminPw = $null; $ownerPw = $null; $appPw = $null; $workerPw = $null; $readonlyPw = $null
+  $adminPw = $null; $ownerPw = $null; $appPw = $null; $workerPw = $null; $outboxPw = $null; $readonlyPw = $null
 }
