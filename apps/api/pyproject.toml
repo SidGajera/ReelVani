@@ -10,5 +10,15 @@ ignore = ["S101", "E501", "B008", "UP037"]
 "tests/*" = ["S", "E501"]
 "alembic/*" = ["I001", "E501"]
 
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = true
+exclude = ["alembic/versions/"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

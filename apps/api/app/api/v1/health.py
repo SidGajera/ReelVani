@@ -1,24 +1,18 @@
-from fastapi import APIRouter, Depends
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+"""Versioned health aliases kept for backwards compatibility with /api/v1/health*."""
+from fastapi import APIRouter, Response
 
-from app.core.config import get_settings
-from app.core.errors import AppError
-from app.db.session import get_db
+from app.routers.health import health as liveness_health
+from app.routers.health import ready as readiness_check
+from app.schemas.health import HealthResponse, ReadinessResponse
 
 router = APIRouter(tags=["health"])
 
 
-@router.get("/health")
-def health() -> dict:
-    return {"status": "ok"}
+@router.get("/health", response_model=HealthResponse)
+async def health() -> HealthResponse:
+    return await liveness_health()
 
 
-@router.get("/health/deep")
-def health_deep(db: Session = Depends(get_db)) -> dict:  # noqa: B008
-    try:
-        db.execute(text("select 1"))
-    except Exception as exc:  # noqa: BLE001
-        raise AppError(503, "database_unreachable", "Database check failed") from exc
-    s = get_settings()
-    return {"status": "ok", "env": s.app_env, "storage": s.storage_driver}
+@router.get("/health/deep", response_model=ReadinessResponse, responses={503: {"model": ReadinessResponse}})
+async def health_deep(response: Response) -> ReadinessResponse:
+    return await readiness_check(response)

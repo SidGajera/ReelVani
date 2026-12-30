@@ -1,9 +1,12 @@
 fastapi
 uvicorn[standard]
 gunicorn
-sqlalchemy>=2.0
+sqlalchemy[asyncio]>=2.0
 alembic
-pymysql
+asyncpg
+psycopg[binary]
+redis
+brotli
 cryptography
 pydantic>=2
 pydantic-settings
@@ -16,6 +19,7 @@ boto3
 httpx
 # dev
 pytest
+pytest-asyncio
 ruff
 mypy
 pip-audit

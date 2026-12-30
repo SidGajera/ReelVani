@@ -4,15 +4,18 @@ jobs:
   api:
     runs-on: ubuntu-latest
     services:
-      mysql:
-        image: mysql:8.4
-        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: reelvani_test }
-        ports: ["3306:3306"]
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: reelvani_test
+        ports: ["5432:5432"]
         options: >-
-          --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=20
+          --health-cmd="pg_isready -U postgres -d reelvani_test" --health-interval=5s --health-timeout=5s --health-retries=20
     env:
-      TEST_DATABASE_URL: mysql+pymysql://root:root@127.0.0.1:3306/reelvani_test?charset=utf8mb4
-      DATABASE_URL: mysql+pymysql://root:root@127.0.0.1:3306/reelvani_test?charset=utf8mb4
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres_ci_password@127.0.0.1:5432/reelvani_test
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres_ci_password@127.0.0.1:5432/reelvani_test
       APP_ENV: test
     defaults: { run: { working-directory: apps/api } }
     steps:
@@ -21,9 +24,41 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -r requirements.txt
       - run: ruff check .
-      - run: alembic upgrade head && alembic downgrade base && alembic upgrade head
-      - run: pytest -q
+      - run: mypy app
+      - name: run alembic migration round-trip on PostgreSQL 16
+        env:
+          MIGRATION_DATABASE_URL: postgresql+psycopg://postgres:postgres_ci_password@127.0.0.1:5432/reelvani_test
+        run: alembic upgrade head && alembic downgrade base && alembic upgrade head
+      - name: run pytest (fail if any tenant isolation test is skipped)
+        run: |
+          pytest -q --junitxml=/tmp/pytest-api.xml
+          python -c "import xml.etree.ElementTree as ET, sys; root=ET.parse('/tmp/pytest-api.xml').getroot(); bad=[f\"{tc.attrib.get('classname')}::{tc.attrib.get('name')}\" for tc in root.iter('testcase') if 'test_tenant_isolation' in tc.attrib.get('classname','') and tc.find('skipped') is not None]; print('SKIPPED TENANT ISOLATION TESTS:\n' + '\n'.join(bad)) if bad else print('tenant isolation: 0 skipped'); sys.exit(1 if bad else 0)"
       - run: pip-audit
+
+  worker:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/worker } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pytest pytest-asyncio ruff mypy
+      - run: ruff check .
+      - run: mypy worker
+      - run: pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+
   repo-checks:
     runs-on: ubuntu-latest
     steps:
@@ -31,10 +66,15 @@ jobs:
       - run: python3 scripts/check_env_names.py
       - name: no hardcoded URLs outside config and urls
         run: |
-          ! grep -rEn "https?://|localhost|127\.0\.0\.1" apps/api/app apps/web/src segments --include='*.py' --include='*.ts' --include='*.tsx' \
+          ! grep -rEn "https?://|localhost|127\.0\.0\.1" apps/api/app apps/web/src apps/worker/worker segments --include='*.py' --include='*.ts' --include='*.tsx' \
             | grep -vE "core/config.py|core/urls.py|lib/env.ts|lib/urls.ts|schema.json|# noqa|//.*sample" || (echo "hardcoded URL found" && exit 1)
       - name: no direct fetch to API outside api-client
         run: |
           ! grep -rEn "fetch\(" apps/web/src --include='*.ts' --include='*.tsx' | grep -v "lib/api-client.ts" || (echo "use api-client" && exit 1)
       - name: no em dashes in copy and docs
         run: "! grep -rln $'\\u2014' apps docs README.md || (echo 'em dash found' && exit 1)"
+      - name: no sqlite in code or dependencies
+        run: |
+          ! grep -rEin "sqlite|aiosqlite|sqlite3" apps/api apps/worker apps/web/src apps/web/package.json scripts segments \
+            --include='*.py' --include='*.ts' --include='*.tsx' --include='*.txt' --include='*.toml' --include='*.json' --include='*.sh' \
+            | grep -vE "app/core/config\.py|tests/test_config\.py" || (echo "sqlite reference found" && exit 1)
