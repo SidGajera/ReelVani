@@ -1,31 +1,40 @@
-"""Background tasks routed to the fast `media` queue (never run inline in requests)."""
+"""Background tasks routed to the fast `media` queue (never run inline in requests).
+
+Unwired tasks return FAILED with error_code="not_implemented" (never fake DONE).
+"""
 from __future__ import annotations
 
 from worker.job import JobEnvelope, JobOutcome, JobState
 
 
+def _not_implemented(topic: str) -> JobOutcome:
+    return JobOutcome(
+        state=JobState.FAILED,
+        error_code="not_implemented",
+        error_message=f"{topic} handler is not implemented yet",
+    )
+
+
 async def handle_email_verify(envelope: JobEnvelope) -> JobOutcome:
-    if not envelope.params.get("email"):
-        return JobOutcome(state=JobState.FAILED, error_code="bad_email_payload")
-    return JobOutcome(state=JobState.DONE, outputs={"topic": "auth.email.verify", "queued": True})
+    _ = envelope
+    return _not_implemented("auth.email.verify")
 
 
 async def handle_usage_record(envelope: JobEnvelope) -> JobOutcome:
-    if not envelope.params.get("kind"):
-        return JobOutcome(state=JobState.FAILED, error_code="bad_usage_payload")
-    return JobOutcome(state=JobState.DONE, outputs={"topic": "usage.record", "recorded": True})
+    _ = envelope
+    return _not_implemented("usage.record")
 
 
 async def handle_receipt_send(envelope: JobEnvelope) -> JobOutcome:
     _ = envelope
-    return JobOutcome(state=JobState.DONE, outputs={"topic": "receipt.send", "sent": True})
+    return _not_implemented("receipt.send")
 
 
 async def handle_storage_cleanup(envelope: JobEnvelope) -> JobOutcome:
-    keys = envelope.params.get("storage_keys") or []
-    return JobOutcome(state=JobState.DONE, outputs={"topic": "storage.cleanup", "count": len(keys)})
+    _ = envelope
+    return _not_implemented("storage.cleanup")
 
 
 async def handle_export_zip_build(envelope: JobEnvelope) -> JobOutcome:
     _ = envelope
-    return JobOutcome(state=JobState.DONE, outputs={"topic": "export.zip_build", "built": True})
+    return _not_implemented("export.zip_build")
