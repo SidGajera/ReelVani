@@ -1,21 +1,16 @@
 #!/usr/bin/env python3
-"""Reconciles media_assets rows against files on disk. Exit code 1 on any problem (run in CI and after deploys).
-
-Reports: rows with missing files, files with no row, checksum mismatches, invalid keys.
-Only walks the disk here (never at request time).
-"""
+"""Reconciles assets rows against files on disk. Exit code 1 on any problem (run in CI and after deploys)."""
 import hashlib
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps" / "api"))
 
-from sqlalchemy import select  # noqa: E402
-
-from app.core.config import get_settings  # noqa: E402
-from app.core.storage_key import InvalidStorageKey, validate_storage_key  # noqa: E402
-from app.db.models import MediaAsset  # noqa: E402
-from app.db.session import SessionLocal  # noqa: E402
+from app.core.config import get_settings
+from app.core.storage_key import InvalidStorageKey, validate_storage_key
+from app.db.models import Asset
+from app.db.session import SessionLocal
+from sqlalchemy import select
 
 
 def sha256(p: Path) -> str:
@@ -31,13 +26,13 @@ def main() -> int:
     if s.storage_driver != "local":
         print("storage_driver is not local, skipping disk walk")
         return 0
-    root = (Path(__file__).resolve().parents[1] / "apps" / "api" / s.media_root).resolve()
+    root = s.resolved_media_root
     problems: list[str] = []
     with SessionLocal() as db:
-        rows = db.execute(select(MediaAsset.storage_key, MediaAsset.checksum_sha256, MediaAsset.status)).all()
+        rows = db.execute(select(Asset.storage_key, Asset.sha256, Asset.deleted_at)).all()
     keys = set()
-    for key, checksum, status in rows:
-        if status == "deleted":
+    for key, checksum, deleted_at in rows:
+        if deleted_at is not None:
             continue
         keys.add(key)
         try:
