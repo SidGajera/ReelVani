@@ -5,10 +5,12 @@ import argparse
 import asyncio
 import json
 
+from arq import create_pool
+from arq.connections import RedisSettings
 from redis.asyncio import Redis
 
 from worker.dlq import list_dead_letters, requeue_dead_letter
-from worker.outbox_dispatcher import enqueue_to_redis_list
+from worker.outbox_dispatcher import enqueue_to_arq
 from worker.queues import ALL_QUEUES, load_worker_config
 
 
@@ -25,15 +27,17 @@ async def _run_list(queue: str) -> None:
 async def _run_requeue(queue: str, job_id: str) -> None:
     cfg = load_worker_config()
     client = Redis.from_url(cfg.redis_url)
+    arq_pool = await create_pool(RedisSettings.from_dsn(cfg.redis_url))
     try:
         ok = await requeue_dead_letter(
             client,
             queue=queue,
             job_id=job_id,
-            enqueue_cb=lambda q, p: enqueue_to_redis_list(client, q, p),
+            enqueue_cb=lambda q, p: enqueue_to_arq(arq_pool, q, p),
         )
         print(json.dumps({"queue": queue, "job_id": job_id, "requeued": ok}))
     finally:
+        await arq_pool.aclose()
         await client.aclose()
 
 

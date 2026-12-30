@@ -45,6 +45,9 @@ class WorkerConfig:
 
 
 def load_worker_config() -> WorkerConfig:
+    from worker.env import load_worker_env
+
+    load_worker_env()
     return WorkerConfig(
         redis_url=os.environ.get("REDIS_URL", "redis://localhost:6379/0"),
         worker_database_url=os.environ.get("WORKER_DATABASE_URL", ""),
