@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   formatMessage,
   fontClassForLocale,
@@ -10,7 +10,16 @@ import {
   type Locale,
   type ToneOption,
 } from "@/i18n";
-import { saveBusinessDetails, type SaveBusinessDetailsResult } from "@/lib/api-client";
+import {
+  createBusiness,
+  fetchMyProfile,
+  getAccessToken,
+  saveBusinessDetails,
+  setActiveBusinessId,
+  updateMyProfile,
+  type SaveBusinessDetailsResult,
+} from "@/lib/api-client";
+import { BUSINESS_CATEGORIES } from "./constants";
 import { cn } from "@/lib/cn";
 import { mapError } from "@/lib/error-map";
 import { routes } from "@/lib/routes";
@@ -49,6 +58,19 @@ type LegalTopic = "privacy" | "terms" | null;
 export function BusinessDetailsForm() {
   const { push } = useToast();
   const [businessName, setBusinessName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [verifiedPhone, setVerifiedPhone] = useState("");
+  const [category, setCategory] = useState<string>("Farm fresh");
+  const [addressLine1, setAddressLine1] = useState("");
+  const [addressLine2, setAddressLine2] = useState("");
+  const [city, setCity] = useState("");
+  const [stateName, setStateName] = useState("");
+  const [pincode, setPincode] = useState("");
+  const [businessPhone, setBusinessPhone] = useState("");
+  const [description, setDescription] = useState("");
+  const [isSignedIn, setIsSignedIn] = useState(false);
   const [language, setLanguage] = useState<Locale>("en");
   const [tone, setTone] = useState<ToneOption>("warm");
   const [rules, setRules] = useState<string[]>([]);
@@ -63,6 +85,26 @@ export function BusinessDetailsForm() {
   const nameInputRef = useRef<HTMLInputElement>(null);
   const t = getMessages(language);
   const scriptFontClass = fontClassForLocale(language);
+
+  useEffect(() => {
+    if (!getAccessToken()) return;
+    let alive = true;
+    void fetchMyProfile()
+      .then((profile) => {
+        if (!alive) return;
+        setIsSignedIn(true);
+        setFirstName(profile.first_name ?? "");
+        setLastName(profile.last_name ?? "");
+        setEmail(profile.email ?? "");
+        setVerifiedPhone(profile.phone_e164);
+      })
+      .catch(() => {
+        if (alive) setIsSignedIn(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const languageOptions = useMemo(
     () =>
@@ -150,16 +192,52 @@ export function BusinessDetailsForm() {
     setIsSubmitting(true);
 
     try {
-      const result = await saveBusinessDetails(parsed.data);
-      setSubmitResult(result);
-      if (!result.connected) {
-        push({
-          title: IS_DEV ? t.business.devNotConnectedTitle : t.business.pageTitle,
-          description: IS_DEV
-            ? t.business.devNotConnectedBody
-            : t.business.prodNotConnectedBody,
-          tone: "info",
+      if (isSignedIn) {
+        if (firstName.trim()) {
+          await updateMyProfile({
+            first_name: firstName.trim(),
+            last_name: lastName.trim(),
+            email: email.trim() ? email.trim() : null,
+            language,
+          });
+        }
+        const created = await createBusiness({
+          name: parsed.data.business_name,
+          category,
+          language_default: language,
+          address_line1: addressLine1.trim() || null,
+          address_line2: addressLine2.trim() || null,
+          city: city.trim() || null,
+          state: stateName.trim() || null,
+          pincode: pincode.trim() || null,
+          country: "IN",
+          phone_e164: businessPhone.trim() || null,
+          description: description.trim() || null,
+          ai_assist_enabled: true,
         });
+        setActiveBusinessId(created.id);
+        setSubmitResult({
+          connected: true,
+          publicId: created.id,
+          payload: parsed.data,
+        });
+        push({
+          title: t.business.pageTitle,
+          description: "Saved to Your Studio. Next: add your logo.",
+          tone: "ok",
+        });
+      } else {
+        const result = await saveBusinessDetails(parsed.data);
+        setSubmitResult(result);
+        if (!result.connected) {
+          push({
+            title: IS_DEV ? t.business.devNotConnectedTitle : t.business.pageTitle,
+            description: IS_DEV
+              ? t.business.devNotConnectedBody
+              : t.business.prodNotConnectedBody,
+            tone: "info",
+          });
+        }
       }
     } catch {
       const fallback = mapError(null, true);
@@ -192,9 +270,17 @@ export function BusinessDetailsForm() {
                 </span>
               </Link>
             </div>
-            <Badge tone="neutral" className="shrink-0">
-              {t.common.stepOf}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Link
+                href={routes.businesses}
+                className="hidden min-h-[44px] items-center rounded-xl px-2.5 text-sm font-semibold text-ink-2 hover:text-ink sm:inline-flex"
+              >
+                Your businesses
+              </Link>
+              <Badge tone="neutral" className="shrink-0">
+                {t.common.stepOf}
+              </Badge>
+            </div>
           </div>
           <div
             className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-line"
@@ -216,7 +302,7 @@ export function BusinessDetailsForm() {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="accent">
                   <SparkleIcon className="h-3.5 w-3.5" />
-                  <span>{t.business.eyebrow}</span>
+                  <span>{firstName.trim() ? `Hello, ${firstName.trim()}` : t.business.eyebrow}</span>
                 </Badge>
               </div>
 
@@ -265,6 +351,61 @@ export function BusinessDetailsForm() {
                   </div>
                 ) : null}
 
+                <fieldset className="rounded-2xl border border-line bg-bg/50 p-4 sm:p-5">
+                  <legend className="px-1 text-sm font-semibold text-ink">
+                    1. Personal details
+                  </legend>
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Input
+                      id="first_name"
+                      name="first_name"
+                      label="First name"
+                      placeholder="e.g. Rajesh"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      autoComplete="given-name"
+                      maxLength={80}
+                    />
+                    <Input
+                      id="last_name"
+                      name="last_name"
+                      label="Last name"
+                      placeholder="e.g. Patel"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
+                      autoComplete="family-name"
+                      maxLength={80}
+                    />
+                    <Input
+                      id="email"
+                      name="email"
+                      type="email"
+                      label="Email"
+                      placeholder="you@shop.in"
+                      helperText="Verified by a link after saving."
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      autoComplete="email"
+                      maxLength={254}
+                    />
+                    <Input
+                      id="personal_phone"
+                      name="personal_phone"
+                      type="tel"
+                      label="Mobile (verified)"
+                      value={verifiedPhone || "Verified on sign-in"}
+                      readOnly
+                      disabled
+                      helperText="Pre-filled from OTP verification."
+                    />
+                  </div>
+                </fieldset>
+
+                <div className="flex items-center justify-between border-t border-line pt-4">
+                  <p className="text-sm font-semibold text-ink">2. Business details</p>
+                  <Badge tone="neutral">Locked rule: Never blame customers</Badge>
+                </div>
+
                 <Input
                   ref={nameInputRef}
                   id="business_name"
@@ -293,6 +434,108 @@ export function BusinessDetailsForm() {
                   value={language}
                   onChange={(event) => handleLanguageChange(event.target.value)}
                 />
+
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="text-sm font-semibold text-ink">Category</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {BUSINESS_CATEGORIES.map((cat) => {
+                      const active = category === cat;
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setCategory(cat)}
+                          className={cn(
+                            "inline-flex min-h-[44px] items-center rounded-full border px-4 py-2 text-sm font-semibold transition-colors cursor-pointer",
+                            active
+                              ? "border-accent bg-accent-soft text-ink"
+                              : "border-line bg-surface text-ink-2 hover:border-ink-3/60",
+                          )}
+                        >
+                          {cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Input
+                    id="address_line1"
+                    name="address_line1"
+                    label="Address line 1"
+                    placeholder="Shop number and street"
+                    value={addressLine1}
+                    onChange={(e) => setAddressLine1(e.target.value)}
+                    maxLength={160}
+                  />
+                  <Input
+                    id="address_line2"
+                    name="address_line2"
+                    label="Address line 2"
+                    placeholder="Area or landmark"
+                    value={addressLine2}
+                    onChange={(e) => setAddressLine2(e.target.value)}
+                    maxLength={160}
+                  />
+                  <Input
+                    id="city"
+                    name="city"
+                    label="City"
+                    placeholder="e.g. Surat"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    maxLength={80}
+                  />
+                  <Input
+                    id="state"
+                    name="state"
+                    label="State"
+                    placeholder="e.g. Gujarat"
+                    value={stateName}
+                    onChange={(e) => setStateName(e.target.value)}
+                    maxLength={80}
+                  />
+                  <Input
+                    id="pincode"
+                    name="pincode"
+                    label="Pincode"
+                    placeholder="395007"
+                    inputMode="numeric"
+                    value={pincode}
+                    onChange={(e) => setPincode(e.target.value)}
+                    maxLength={12}
+                  />
+                  <Input
+                    id="business_phone"
+                    name="business_phone"
+                    type="tel"
+                    label="Business mobile"
+                    placeholder="+919876543210"
+                    value={businessPhone}
+                    onChange={(e) => setBusinessPhone(e.target.value)}
+                    maxLength={20}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="description" className="text-sm font-semibold text-ink">
+                      Business description
+                    </label>
+                    <span className="text-xs text-ink-3">{description.length} / 500</span>
+                  </div>
+                  <textarea
+                    id="description"
+                    name="description"
+                    rows={3}
+                    maxLength={500}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="What makes your shop special? Used later for captions and tone."
+                    className="w-full rounded-2xl border border-line bg-surface px-4 py-3 text-base text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+                  />
+                </div>
 
                 <fieldset className="flex flex-col gap-2.5">
                   <legend className="text-sm font-semibold text-ink">
@@ -509,8 +752,10 @@ export function BusinessDetailsForm() {
                 <p className="mt-1 text-sm text-ink-2">{t.business.rememberedNote}</p>
 
                 <div className="mt-5 flex flex-wrap gap-2">
+                  <Badge tone="accent">{category}</Badge>
                   <Badge tone="accent">{t.languages[language].nativeLabel}</Badge>
                   <Badge tone="neutral">{t.tones[tone].label}</Badge>
+                  <Badge tone="ok">Locked: Never blame customers</Badge>
                   {rules.slice(0, 3).map((rule) => (
                     <Badge key={rule} tone="ok">
                       {rule}

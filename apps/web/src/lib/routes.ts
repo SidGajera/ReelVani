@@ -1,9 +1,11 @@
 // Typed page routes. Components never write path strings by hand.
 export const routes = {
   home: "/",
+  intro: "/intro",
   pricing: "/#pricing",
   signIn: "/sign-in",
   verify: "/sign-in/verify",
+  businesses: "/businesses",
   onboarding: { business: "/start/business", logo: "/start/logo" },
   studio: "/studio",
   upload: "/studio/new",

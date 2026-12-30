@@ -34,6 +34,18 @@ export default function HomePage() {
                 <span>{t.home.ctaStart}</span>
                 <ArrowRightIcon className="h-5 w-5" />
               </Link>
+              <Link
+                href={routes.intro}
+                className="inline-flex min-h-[48px] items-center justify-center rounded-2xl border border-line bg-surface px-5 py-3 text-sm font-semibold text-ink hover:bg-bg"
+              >
+                Intro tour
+              </Link>
+              <Link
+                href={routes.signIn}
+                className="inline-flex min-h-[48px] items-center justify-center rounded-2xl px-4 py-3 text-sm font-semibold text-ink-2 hover:text-ink"
+              >
+                Sign in
+              </Link>
             </div>
             <p className="mt-6 text-sm text-ink-3">{t.home.note}</p>
           </div>

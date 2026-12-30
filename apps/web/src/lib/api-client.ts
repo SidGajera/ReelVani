@@ -1,17 +1,102 @@
 // The ONLY place that calls fetch() on the API (PROMPT rule 1.10). A CI check fails on fetch( elsewhere.
+// All API request/response types come strictly from generated ./api-types.ts (packages/shared-contracts).
+import type { components } from "./api-types";
 import { apiUrl } from "./urls";
 import { mapError, type Problem, type UserError } from "./error-map";
+import type { BusinessDetailsInput } from "./validation/business";
+
+export type OtpRequestBody = components["schemas"]["OtpRequestBody"];
+export type OtpRequestResponse = components["schemas"]["OtpRequestResponse"];
+export type OtpVerifyBody = components["schemas"]["OtpVerifyBody"];
+export type TokenPairResponse = components["schemas"]["TokenPairResponse"];
+export type MeResponse = components["schemas"]["MeResponse"];
+export type ProfileResponse = components["schemas"]["ProfileResponse"];
+export type ProfileUpdateBody = components["schemas"]["ProfileUpdateBody"];
+export type BusinessCreateBody = components["schemas"]["BusinessCreateBody"];
+export type BusinessUpdateBody = components["schemas"]["BusinessUpdateBody"];
+export type BusinessResponse = components["schemas"]["BusinessResponse"];
+export type BusinessListResponse = components["schemas"]["BusinessListResponse"];
+export type BrandMemoryItem = components["schemas"]["BrandMemoryItem"];
+export type BrandMemoryListResponse = components["schemas"]["BrandMemoryListResponse"];
+export type BrandMemoryPutBody = components["schemas"]["BrandMemoryPutBody"];
+export type LogoUploadContractBody = components["schemas"]["LogoUploadContractBody"];
+export type LogoUploadContractResponse = components["schemas"]["LogoUploadContractResponse"];
+export type UploadCreateBody = components["schemas"]["UploadCreateBody"];
+export type UploadCreateResponse = components["schemas"]["UploadCreateResponse"];
+export type UploadCompleteBody = components["schemas"]["UploadCompleteBody"];
+export type UploadCompleteResponse = components["schemas"]["UploadCompleteResponse"];
+export type AssetListItem = components["schemas"]["AssetListItem"];
+export type AssetListResponse = components["schemas"]["AssetListResponse"];
+export type SignedAssetUrlResponse = components["schemas"]["SignedAssetUrlResponse"];
+export type AdminDashboardResponse = components["schemas"]["AdminDashboardResponse"];
+export type ProviderStatusItem = components["schemas"]["ProviderStatusItem"];
+export type ProviderTestResponse = components["schemas"]["ProviderTestResponse"];
+export type RouteItem = components["schemas"]["RouteItem"];
+export type KillSwitchResponse = components["schemas"]["KillSwitchResponse"];
 
 export class ApiError extends Error {
-  constructor(public user: UserError) { super(user.message); }
+  constructor(public user: UserError, public status?: number) {
+    super(user.message);
+  }
+}
+
+const ACCESS_TOKEN_KEY = "rv_access_token";
+const REFRESH_TOKEN_KEY = "rv_refresh_token";
+const ACTIVE_BUSINESS_KEY = "rv_active_business_id";
+
+function readStorage(key: string): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.sessionStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (value) {
+      window.sessionStorage.setItem(key, value);
+    } else {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // storage disabled
+  }
+}
+
+export function saveTokens(tokens: Pick<TokenPairResponse, "access_token" | "refresh_token">): void {
+  writeStorage(ACCESS_TOKEN_KEY, tokens.access_token);
+  writeStorage(REFRESH_TOKEN_KEY, tokens.refresh_token);
+}
+
+export function clearSession(): void {
+  writeStorage(ACCESS_TOKEN_KEY, "");
+  writeStorage(REFRESH_TOKEN_KEY, "");
+  writeStorage(ACTIVE_BUSINESS_KEY, "");
+}
+
+export function getAccessToken(): string {
+  return readStorage(ACCESS_TOKEN_KEY);
+}
+
+export function getRefreshToken(): string {
+  return readStorage(REFRESH_TOKEN_KEY);
+}
+
+export function getActiveBusinessId(): string {
+  return readStorage(ACTIVE_BUSINESS_KEY);
+}
+
+export function setActiveBusinessId(businessId: string): void {
+  writeStorage(ACTIVE_BUSINESS_KEY, businessId);
 }
 
 function csrf(): string {
   if (typeof document === "undefined") return "";
   return document.cookie.split("; ").find((c) => c.startsWith("csrf="))?.split("=")[1] ?? "";
 }
-
-import type { BusinessDetailsInput } from "./validation/business";
 
 export type SaveBusinessDetailsResult =
   | {
@@ -27,8 +112,7 @@ export type SaveBusinessDetailsResult =
     };
 
 /**
- * Typed submit helper for P1-01 business details.
- * Step 1 intentionally does not wire this to a live API endpoint yet.
+ * Legacy typed helper kept for Step 1 business form tests.
  */
 export async function saveBusinessDetails(
   input: BusinessDetailsInput,
@@ -42,19 +126,243 @@ export async function saveBusinessDetails(
   };
 }
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const method = (init.method ?? "GET").toUpperCase();
-  const headers = new Headers(init.headers);
-  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+export async function api<T>(
+  path: string,
+  init: RequestInit & { businessId?: string; skipAuth?: boolean } = {},
+): Promise<T> {
+  const { businessId, skipAuth, ...rest } = init;
+  const method = (rest.method ?? "GET").toUpperCase();
+  const headers = new Headers(rest.headers);
+  if (rest.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (method !== "GET") headers.set("X-CSRF-Token", csrf());
+
+  if (!skipAuth) {
+    const token = getAccessToken();
+    if (token && !headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+  }
+  const activeBusiness = businessId ?? getActiveBusinessId();
+  if (activeBusiness && !headers.has("X-Business-Id")) {
+    headers.set("X-Business-Id", activeBusiness);
+  }
+
   let res: Response;
   try {
-    res = await fetch(apiUrl(path), { ...init, headers, credentials: "include" });
+    res = await fetch(apiUrl(path), { ...rest, headers, credentials: "include" });
   } catch {
     throw new ApiError(mapError(null, true));
   }
   if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
   let problem: Problem | null = null;
-  try { problem = (await res.json()) as Problem; } catch { /* non JSON error body */ }
-  throw new ApiError(mapError(problem ?? { status: res.status, code: "unknown", request_id: "" }));
+  try {
+    problem = (await res.json()) as Problem;
+  } catch {
+    /* non JSON error body */
+  }
+  throw new ApiError(
+    mapError(problem ?? { status: res.status, code: "unknown", request_id: "" }),
+    res.status,
+  );
+}
+
+export function requestOtp(body: OtpRequestBody): Promise<OtpRequestResponse> {
+  return api<OtpRequestResponse>("/auth/otp/request", {
+    method: "POST",
+    body: JSON.stringify(body),
+    skipAuth: true,
+  });
+}
+
+export async function verifyOtp(body: OtpVerifyBody): Promise<TokenPairResponse> {
+  const tokens = await api<TokenPairResponse>("/auth/otp/verify", {
+    method: "POST",
+    body: JSON.stringify(body),
+    skipAuth: true,
+  });
+  saveTokens(tokens);
+  return tokens;
+}
+
+export async function logoutSession(): Promise<void> {
+  const refresh = getRefreshToken();
+  if (refresh) {
+    try {
+      await api("/auth/logout", {
+        method: "POST",
+        body: JSON.stringify({ refresh_token: refresh }),
+        skipAuth: true,
+      });
+    } catch {
+      // Clear local session regardless.
+    }
+  }
+  clearSession();
+}
+
+export function fetchMe(): Promise<MeResponse> {
+  return api<MeResponse>("/me");
+}
+
+export function fetchMyProfile(): Promise<ProfileResponse> {
+  return api<ProfileResponse>("/me/profile");
+}
+
+export function updateMyProfile(body: ProfileUpdateBody): Promise<ProfileResponse> {
+  return api<ProfileResponse>("/me/profile", {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
+export function listBusinesses(): Promise<BusinessListResponse> {
+  return api<BusinessListResponse>("/businesses");
+}
+
+export function createBusiness(body: BusinessCreateBody): Promise<BusinessResponse> {
+  return api<BusinessResponse>("/businesses", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function updateBusiness(businessId: string, body: BusinessUpdateBody): Promise<BusinessResponse> {
+  return api<BusinessResponse>(`/businesses/${businessId}`, {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
+export function archiveBusiness(businessId: string): Promise<void> {
+  return api<void>(`/businesses/${businessId}`, {
+    method: "DELETE",
+  });
+}
+
+export function requestLogoUploadContract(
+  businessId: string,
+  body: LogoUploadContractBody,
+): Promise<LogoUploadContractResponse> {
+  return api<LogoUploadContractResponse>(`/businesses/${businessId}/logo`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function fetchBrandMemory(businessId: string): Promise<BrandMemoryListResponse> {
+  return api<BrandMemoryListResponse>("/brand-memory", { businessId });
+}
+
+export function saveBrandMemory(
+  businessId: string,
+  body: BrandMemoryPutBody,
+): Promise<BrandMemoryListResponse> {
+  return api<BrandMemoryListResponse>("/brand-memory", {
+    method: "PUT",
+    body: JSON.stringify(body),
+    businessId,
+  });
+}
+
+export function createAssetUpload(
+  businessId: string,
+  body: UploadCreateBody,
+): Promise<UploadCreateResponse> {
+  return api<UploadCreateResponse>("/assets/uploads", {
+    method: "POST",
+    body: JSON.stringify(body),
+    businessId,
+  });
+}
+
+export function completeAssetUpload(
+  businessId: string,
+  assetId: string,
+  body: UploadCompleteBody,
+): Promise<UploadCompleteResponse> {
+  return api<UploadCompleteResponse>(`/assets/uploads/${assetId}/complete`, {
+    method: "POST",
+    body: JSON.stringify(body),
+    businessId,
+  });
+}
+
+export function listAssets(
+  businessId: string,
+  kind?: string,
+): Promise<AssetListResponse> {
+  const qs = kind ? `?kind=${encodeURIComponent(kind)}&limit=50` : "?limit=50";
+  return api<AssetListResponse>(`/assets${qs}`, { businessId });
+}
+
+export function getAssetSignedUrl(
+  businessId: string,
+  assetId: string,
+): Promise<SignedAssetUrlResponse> {
+  return api<SignedAssetUrlResponse>(`/assets/${assetId}/url`, { businessId });
+}
+
+export function deleteAsset(businessId: string, assetId: string): Promise<void> {
+  return api<void>(`/assets/${assetId}`, {
+    method: "DELETE",
+    businessId,
+  });
+}
+
+export function uploadPartWithProgress(
+  url: string,
+  chunk: Blob,
+  onProgress: (loadedBytes: number) => void,
+  signal?: AbortSignal,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable) onProgress(ev.loaded);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        const etag = xhr.getResponseHeader("ETag") ?? '"uploaded"';
+        resolve(etag);
+      } else {
+        reject(new Error(`Part upload failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error("Network error while uploading chunk"));
+    xhr.onabort = () => reject(new Error("aborted"));
+    if (signal) {
+      signal.addEventListener("abort", () => xhr.abort(), { once: true });
+    }
+    xhr.send(chunk);
+  });
+}
+
+export function fetchAdminAiDashboard(): Promise<AdminDashboardResponse> {
+  return api<AdminDashboardResponse>("/admin/ai/dashboard");
+}
+
+export function toggleAdminAiProvider(
+  provider: "openai" | "gemini" | "claude",
+  enabled: boolean,
+): Promise<ProviderStatusItem> {
+  return api<ProviderStatusItem>(`/admin/ai/providers/${provider}`, {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+export function testAdminAiProvider(
+  provider: "openai" | "gemini" | "claude",
+): Promise<ProviderTestResponse> {
+  return api<ProviderTestResponse>(`/admin/ai/providers/${provider}/test`, {
+    method: "POST",
+  });
+}
+
+export function setAdminAiKillSwitch(enabled: boolean): Promise<KillSwitchResponse> {
+  return api<KillSwitchResponse>("/admin/ai/kill-switch", {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  });
 }
