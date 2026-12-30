@@ -1,5 +1,23 @@
 # WORK LOG (newest first, never delete entries)
 
+## 2026-12-30: Entry 51 Job pipeline end-to-end wiring audit fix
+- Confirmed all 3 audit findings: `arq_app.py` handlers were `"done"` stubs, `outbox_dispatcher.py` had no runnable process and used `rpush("queue:<name>")` (incompatible with `arq`), and `transcribe`/`analyze`/`thumbnail` (plus `background.py` tasks) were stubs. Also caught `cli.py` using `enqueue_to_redis_list`.
+- Live probe (zero secrets printed): PostgreSQL `postgresql-x64-19` Running (`reelvani` and `reelvani_test` at revision `0006`, `DATABASE_URL`/`WORKER_DATABASE_URL`/`MIGRATION_DATABASE_URL`/`TEST_DATABASE_URL` all OK); Redis (`Memurai`) Running (`pong=True`); `OUTBOX_DATABASE_URL` missing and `reelvani_outbox` role not created yet.
+- Implemented wiring fixes:
+  - Added `apps/worker/worker/env.py` (repo-root `.env` loading on Windows/Linux), `apps/worker/worker/storage.py` (`LocalRenderStorage` / `S3RenderStorage`), `apps/worker/worker/db_ops.py` (transaction-scoped `app.business_id`, `render_jobs` / `render_outputs` / `assets` persistence + Redis pub/sub progress), and `apps/worker/worker/dispatcher.py` (`python -m worker.dispatcher`, `SKIP LOCKED`, rejects privileged roles).
+  - Switched `outbox_dispatcher.py` and `cli.py` from `rpush` to `arq_pool.enqueue_job` targeting exact queue and function names.
+  - Replaced stub `arq_app.py` handlers with real dispatch + DB/storage wiring for `run_render_job`.
+  - Updated `transcribe.py`, `analyze.py`, `thumbnail.py`, and all 5 `background.py` handlers to return `failed` with `error_code="not_implemented"`.
+  - Added `reelvani_outbox` (`NOBYPASSRLS`) role + `outbox_events_dispatcher_rw` policy to `scripts/dev_db.ps1` and `scripts/dev_db.sh`, and `OUTBOX_DATABASE_URL` placeholder to `.env.example`.
+  - Added `apps/worker/tests/test_pipeline_integration.py` (real PG + real Redis `Memurai` + real FFmpeg 8.0.1) and updated `apps/worker/tests/test_queues_and_dlq.py`.
+- Verified:
+  - `ruff check apps/worker`: `All checks passed!`
+  - `mypy worker`: `Success: no issues found in 25 source files`
+  - `python -m worker.dispatcher --help`: exit `0`
+  - `pytest -v`: `24 passed in 4.56s` (0 warnings, including `test_real_redis_postgres_render_pipeline_end_to_end`)
+  - `check_env_names.py`: `ok`; `no-sqlite`: `clean`; `em-dash-check`: `clean`
+  - Steps 6 and 9 kept unchecked in `docs/STATUS.md` until `reelvani_outbox` / `OUTBOX_DATABASE_URL` is created and `python -m worker.dispatcher --once` is verified live.
+
 ## 2026-12-30: Entry 50 (Step 9) Flutter/API-first stack rule and FFmpeg render pipeline
 - Updated `AGENTS.md` stack rule: Flutter mobile (`apps/mobile`, Riverpod + `dio` generated OpenAPI client), Next.js (`apps/web`) landing page and admin panel only, API is the product. No new customer UI added in `apps/web`.
 - Added render limit settings to `apps/api/app/core/config.py` and `.env.example` (`RENDER_JOB_TIMEOUT_SECONDS=180`, `RENDER_MEMORY_LIMIT_MB=1024`, `RENDER_FFMPEG_THREADS=2`, `RENDER_SCRATCH_ROOT`).

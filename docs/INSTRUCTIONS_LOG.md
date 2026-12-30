@@ -972,4 +972,32 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   - OpenAPI `41 paths` + `api-types.ts` (`217.7ms`) + `apps/web typecheck` (`0`).
   - `check_env_names.py` (`ok`), `no-sqlite` tracked+untracked (`clean`), em dash check (`clean`).
 
+### Entry 51: Job pipeline end-to-end wiring audit fix
+- **Date**: `2026-12-30 18:50:53 +0530`
+- **Status**: Partial (real PG + real Redis + real FFmpeg integration test passed `24/24`; `reelvani_outbox` role + `OUTBOX_DATABASE_URL` still need user creation via `scripts/dev_db.ps1` so Step 6 and Step 9 remain unchecked)
+- **Instruction (verbatim)**:
+  > Read AGENTS.md first. Audit finding: the job pipeline is not connected end to end.
+  > - apps/worker/worker/arq_app.py job functions are stubs that return "done".
+  > - outbox_dispatcher.py has no runnable process, and it rpushes to "queue:<name>" lists that arq never reads.
+  > - transcribe, analyze and thumbnail tasks look like stubs.
+  > Confirm each point, then fix only the wiring:
+  > 1. Add a runnable dispatcher (python -m worker.dispatcher) that claims outbox_events with SKIP LOCKED using the low-privilege outbox role and enqueues through arq to the correct queue and function. If that role or its env var is missing from scripts/dev_db.ps1 or .env.example, add it and tell me what to run.
+  > 2. Replace the stub arq functions with the real handlers. Set app.business_id for each job and save job state and progress to PostgreSQL.
+  > 3. Connect the render handler to storage and render_jobs / render_outputs.
+  > 4. Make sure the worker and dispatcher load the repo root .env on Windows.
+  > 5. Any task that is still a stub must return failed with "not_implemented", never "done". List them.
+  > 6. Add one integration test with real Redis and real PostgreSQL (no fakeredis): generate, job becomes done, output video file exists.
+  > Rules: small commits on the current branch. Never print .env values. Show me the real command output. Do not mark Step 6 or 9 done unless the integration test passes.
+- **Actions taken**:
+  - Confirmed all 3 audit findings (plus `cli.py` using `enqueue_to_redis_list`).
+  - Added `worker/env.py`, `worker/storage.py`, `worker/db_ops.py`, `worker/dispatcher.py`; updated `outbox_dispatcher.py`, `arq_app.py`, `queues.py`, `cli.py`, `pyproject.toml`, `scripts/dev_db.ps1`, `scripts/dev_db.sh`, `.env.example`, and stub tasks (`transcribe.py`, `analyze.py`, `thumbnail.py`, `background.py`).
+  - Added `apps/worker/tests/test_pipeline_integration.py` and updated `test_queues_and_dlq.py`.
+- **Verification**:
+  - `ruff check apps/worker`: `All checks passed!`
+  - `mypy worker`: `Success: no issues found in 25 source files`
+  - `python -m worker.dispatcher --help`: exit `0`
+  - `pytest -v`: `24 passed in 4.56s` (0 warnings, real PG + real Redis `Memurai` + real FFmpeg 8.0.1)
+  - `check_env_names.py`: `ok`; `no-sqlite`: `clean`; `em-dash-check`: `clean`
+
+
 

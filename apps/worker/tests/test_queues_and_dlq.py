@@ -13,7 +13,12 @@ from worker.dlq import (
     requeue_dead_letter,
 )
 from worker.job import JobEnvelope, JobState
-from worker.outbox_dispatcher import CLAIM_PENDING_OUTBOX_SQL, OutboxRow, dispatch_outbox_batch
+from worker.outbox_dispatcher import (
+    CLAIM_PENDING_OUTBOX_SQL,
+    OutboxRow,
+    dispatch_outbox_batch,
+    enqueue_to_arq,
+)
 from worker.queues import (
     QUEUE_ASR,
     QUEUE_MEDIA,
@@ -21,6 +26,7 @@ from worker.queues import (
     requeue_running_jobs_on_shutdown,
     route_topic_to_queue,
 )
+from worker.tasks import analyze, thumbnail, transcribe
 from worker.tasks.background import (
     handle_email_verify,
     handle_export_zip_build,
@@ -114,9 +120,46 @@ async def test_graceful_shutdown_requeues_running_jobs() -> None:
 
 
 @pytest.mark.asyncio
-async def test_media_queue_background_tasks() -> None:
-    assert (await handle_email_verify(JobEnvelope("1", "-", "auth.email.verify", "k1", params={"email": "a@b.in"}))).state == JobState.DONE
-    assert (await handle_usage_record(JobEnvelope("2", "b1", "usage.record", "k2", params={"kind": "render"}))).state == JobState.DONE
-    assert (await handle_receipt_send(JobEnvelope("3", "b1", "receipt.send", "k3"))).state == JobState.DONE
-    assert (await handle_storage_cleanup(JobEnvelope("4", "b1", "storage.cleanup", "k4", params={"storage_keys": ["x"]}))).state == JobState.DONE
-    assert (await handle_export_zip_build(JobEnvelope("5", "b1", "export.zip_build", "k5"))).state == JobState.DONE
+async def test_enqueue_to_arq_targets_exact_queue_and_function() -> None:
+    calls: list[tuple[str, dict[str, object], str | None, str | None]] = []
+
+    class _FakeArqPool:
+        async def enqueue_job(
+            self,
+            function: str,
+            *args: object,
+            _job_id: str | None = None,
+            _queue_name: str | None = None,
+            **_kwargs: object,
+        ) -> None:
+            payload = args[0]
+            assert isinstance(payload, dict)
+            calls.append((function, payload, _queue_name, _job_id))
+
+    pool = _FakeArqPool()
+    await enqueue_to_arq(pool, QUEUE_RENDER, {"event_id": "ev-1", "topic": "render.job", "job_id": "j-1"})
+    await enqueue_to_arq(pool, QUEUE_ASR, {"event_id": "ev-2", "topic": "asr.transcribe", "job_id": "j-2"})
+    await enqueue_to_arq(pool, QUEUE_MEDIA, {"event_id": "ev-3", "topic": "otp.sms.send", "job_id": "j-3"})
+
+    assert [(c[0], c[2], c[3]) for c in calls] == [
+        ("run_render_job", "render", "render.job:ev-1"),
+        ("run_asr_job", "asr", "asr.transcribe:ev-2"),
+        ("run_media_job", "media", "otp.sms.send:ev-3"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_stub_tasks_return_failed_not_implemented() -> None:
+    for fn, topic in (
+        (handle_email_verify, "auth.email.verify"),
+        (handle_usage_record, "usage.record"),
+        (handle_receipt_send, "receipt.send"),
+        (handle_storage_cleanup, "storage.cleanup"),
+        (handle_export_zip_build, "export.zip_build"),
+        (transcribe.handle, "transcribe"),
+        (analyze.handle, "analyze"),
+        (thumbnail.handle, "thumbnail"),
+    ):
+        outcome = await fn(JobEnvelope("j-stub", "b1", topic, f"k-{topic}"))
+        assert outcome.state == JobState.FAILED, f"{topic} must fail, not fake done"
+        assert outcome.error_code == "not_implemented", f"{topic} must return not_implemented"
