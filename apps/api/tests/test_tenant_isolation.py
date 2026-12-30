@@ -227,3 +227,72 @@ def test_rls_isolation_select_update_delete_insert_and_pool_reuse() -> None:
             conn.execute(text("DELETE FROM users WHERE id IN (:ua, :ub)"), {"ua": user_a, "ub": user_b})
         app_engine.dispose()
         admin_engine.dispose()
+
+
+def test_reelvani_app_sees_zero_other_business_and_zero_when_unset() -> None:
+    """Extra t4 test: explicitly verify businesses + all business_id tables as reelvani_app."""
+    app_engine = create_engine(_sync_url(_TEST_DB_URL), pool_size=1, max_overflow=0, pool_pre_ping=True)
+    admin_engine = create_engine(_sync_url(_MIGRATION_DB_URL or _TEST_DB_URL), pool_pre_ping=True)
+
+    user_a = new_uuid7()
+    user_b = new_uuid7()
+    biz_a = new_uuid7()
+    biz_b = new_uuid7()
+
+    try:
+        with admin_engine.begin() as conn:
+            conn.execute(
+                text("INSERT INTO users (id, phone_e164) VALUES (:ua, :pa), (:ub, :pb)"),
+                {"ua": user_a, "pa": f"+9102{str(user_a)[-8:]}", "ub": user_b, "pb": f"+9103{str(user_b)[-8:]}"},
+            )
+            conn.execute(text("SELECT set_config('app.business_id', :b, true)"), {"b": str(biz_a)})
+            conn.execute(
+                text("INSERT INTO businesses (id, owner_user_id, name) VALUES (:b, :u, 'Shop A')"),
+                {"b": biz_a, "u": user_a},
+            )
+            conn.execute(
+                text("INSERT INTO business_members (business_id, user_id, role) VALUES (:b, :u, 'owner')"),
+                {"b": biz_a, "u": user_a},
+            )
+
+        with admin_engine.begin() as conn:
+            conn.execute(text("SELECT set_config('app.business_id', :b, true)"), {"b": str(biz_b)})
+            conn.execute(
+                text("INSERT INTO businesses (id, owner_user_id, name) VALUES (:b, :u, 'Shop B')"),
+                {"b": biz_b, "u": user_b},
+            )
+            conn.execute(
+                text("INSERT INTO business_members (business_id, user_id, role) VALUES (:b, :u, 'owner')"),
+                {"b": biz_b, "u": user_b},
+            )
+
+        # With app.business_id UNSET, every business table (including businesses) returns zero rows.
+        with app_engine.begin() as conn:
+            assert conn.execute(text("SELECT count(*) FROM businesses")).scalar_one() == 0
+            for tbl in _RLS_TABLES_WITH_BUSINESS_ID:
+                assert conn.execute(text(f"SELECT count(*) FROM {tbl}")).scalar_one() == 0, (
+                    f"Unset app.business_id returned rows from {tbl}"
+                )
+
+        # With app.business_id = A, every business table returns zero rows belonging to B.
+        with app_engine.begin() as conn:
+            conn.execute(text("SELECT set_config('app.business_id', :b, true)"), {"b": str(biz_a)})
+            assert conn.execute(
+                text("SELECT count(*) FROM businesses WHERE id = :b"),
+                {"b": biz_b},
+            ).scalar_one() == 0
+            for tbl in _RLS_TABLES_WITH_BUSINESS_ID:
+                count_b = conn.execute(
+                    text(f"SELECT count(*) FROM {tbl} WHERE business_id = :b"),
+                    {"b": biz_b},
+                ).scalar_one()
+                assert count_b == 0, f"Business A saw business B rows in {tbl}"
+    finally:
+        with admin_engine.begin() as conn:
+            for bid in (biz_a, biz_b):
+                conn.execute(text("SELECT set_config('app.business_id', :b, true)"), {"b": str(bid)})
+                conn.execute(text("DELETE FROM business_members WHERE business_id = :b"), {"b": bid})
+                conn.execute(text("DELETE FROM businesses WHERE id = :b"), {"b": bid})
+            conn.execute(text("DELETE FROM users WHERE id IN (:ua, :ub)"), {"ua": user_a, "ub": user_b})
+        app_engine.dispose()
+        admin_engine.dispose()

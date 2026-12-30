@@ -14,10 +14,13 @@ from app.core.redis import close_redis
 from app.db.session import dispose_engines
 from app.routers import admin_ai as admin_ai_router
 from app.routers import assets as assets_router
+from app.routers import audio as audio_router
 from app.routers import auth as auth_router
 from app.routers import health as root_health
 from app.routers import jobs as jobs_router
 from app.routers import onboarding as onboarding_router
+from app.routers import projects as projects_router
+from app.routers import render as render_router
 
 settings = get_settings()
 configure_logging(settings.log_level)
@@ -57,3 +60,6 @@ app.include_router(onboarding_router.router)
 app.include_router(assets_router.router)
 app.include_router(jobs_router.router)
 app.include_router(admin_ai_router.router)
+app.include_router(projects_router.router)
+app.include_router(audio_router.router)
+app.include_router(render_router.router)

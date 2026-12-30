@@ -1,5 +1,45 @@
 # WORK LOG (newest first, never delete entries)
 
+## 2026-12-30: Entry 50 (Step 9) Flutter/API-first stack rule and FFmpeg render pipeline
+- Updated `AGENTS.md` stack rule: Flutter mobile (`apps/mobile`, Riverpod + `dio` generated OpenAPI client), Next.js (`apps/web`) landing page and admin panel only, API is the product. No new customer UI added in `apps/web`.
+- Added render limit settings to `apps/api/app/core/config.py` and `.env.example` (`RENDER_JOB_TIMEOUT_SECONDS=180`, `RENDER_MEMORY_LIMIT_MB=1024`, `RENDER_FFMPEG_THREADS=2`, `RENDER_SCRATCH_ROOT`).
+- Built `apps/api/app/schemas/render.py`, `apps/api/app/services/render.py`, `apps/api/app/routers/render.py` (`POST /projects/{id}/generate` with Policy Shield `409`, atomic `FOR UPDATE` quota `402`/Studio `watermark_free=true`, idempotency `200`, up to 10 `render_output` rows, `outbox_events` `render.job`, `audit_log` `export.generate_requested`; `POST /jobs/{id}/retry-failed` P1-21 targeted retry), registered router in `app/main.py`, and allowed `partial -> queued` in both API and worker state machines.
+- Built `apps/worker/worker/fair_queue.py` (`FairRoundRobinQueue` + `QueueWaitMetrics`) and `apps/worker/worker/tasks/render.py` (proxy guard, single arg-list FFmpeg filter graph, `libass` Noto/Kesar captions, logo overlay, `-14 LUFS` audio chain, H.264 High/AAC/`1080x1920`/`30 fps`/`+faststart`/CRF 20/`veryfast`, zero `"Tailored for"` guard, Free plan Reelvani mark, `-progress pipe:1` parser, independent partial outputs, timeout/POSIX memory limit/runaway kill, guaranteed scratch cleanup).
+- Added `apps/api/tests/test_generate.py` and `apps/worker/tests/test_render.py` (real FFmpeg 8.0.1 5s golden-file render + probe + loudnorm verification, partial failure + retry, cancel mid-run, timeout, proxy guard, fair queue metrics).
+- Verified:
+  - `apps/api`: `ruff check apps/api` (`All checks passed!`), `mypy app` (`Success: no issues found in 71 source files`), `pytest -q -k "not test_tenant_isolation"` (`62 passed, 4 deselected, 57 warnings in 4.14s`).
+  - `apps/worker`: `ruff check apps/worker` (`All checks passed!`), `mypy worker` (`Success: no issues found in 21 source files`), `pytest -q` (`22 passed in 4.33s`, including real FFmpeg 8.0.1 `test_golden_file_5s_render_checks_duration_resolution_and_loudness`).
+  - OpenAPI sync: `packages/shared-contracts/openapi.json` (`41 paths`), `api-types.ts` regenerated (`217.7ms`), `apps/web` `npm run typecheck` (`WEB_TYPECHECK_EXIT=0`).
+  - Repo checks: `check_env_names.py` (`ok`), `no-sqlite` tracked+untracked scan (`clean`), em dash check (`clean`).
+  - Not run live yet: real PostgreSQL `0001`-`0006` + `t4` RLS tests, live Redis/`arq` worker runtime, and live Garage S3 upload/download (see `docs/VERIFY_LOG.md`).
+
+## 2026-12-30: Entry 49 (Step 8) Voiceover, captions (Kesar + SRT), licensed music, and -14 LUFS audio
+- Added `apps/api/alembic/versions/0006_music_tracks.py` (`music_tracks` non-tenant table, required unique `licence_id`, `ck_music_tracks_duration`, `ix_music_tracks_active_mood`, `SELECT`-only grants to `reelvani_app`/`reelvani_worker`, clean `downgrade`), updated `MusicTrack` model, `NON_TENANT_TABLES`, `tests/test_models_ddl.py` (23 tables), and `docs/SECURITY.md` (`t6`).
+- Added `"kesar"` (`#F59E0B`) to `CaptionStylePreset` in `apps/api/app/schemas/edl.py`; re-exported `packages/shared-contracts/edl.schema.json` (confirmed `"kesar"` at line 78) and regenerated `openapi.json` (`39 paths`) + `packages/shared-contracts/api-types.ts` + `apps/web/src/lib/api-types.ts` (`202.8ms`).
+- Built `apps/api/app/services/audio.py`, `apps/api/app/ai/tts_provider.py` (`TTS_PROVIDER`, `TTS_TIMEOUT_SECONDS=15.0`, Zero-AI Face Lock + explicit opt-in), `apps/api/app/routers/audio.py` (`GET /projects/{id}/captions.srt`, `GET /music-tracks`, `POST /music/policy-check`, `POST /projects/{id}/voiceover/tts`), `apps/worker/worker/tasks/audio_filters.py` (`voice_clarity`/`warm` EQ, `sidechaincompress` ducking, `-14.0 LUFS` `loudnorm` + `1.0 LU` tolerance parser), and Step 8 UI additions in `apps/web/src/components/studio/video-editor.tsx`.
+- Fixed 1 ruff `I001` import-wrap error in `apps/api/app/db/models/media.py`.
+- Verified:
+  - `apps/api`: `ruff check apps/api` (`All checks passed!`), `mypy app` (`Success: no issues found in 68 source files`), `pytest -q -k "not test_tenant_isolation"` (`60 passed, 4 deselected, 46 warnings in 4.23s`).
+  - `alembic`: offline PostgreSQL `upgrade head --sql` (`ALEMBIC_UP=0`, creates `music_tracks`, `licence_id`, `ix_music_tracks_active_mood`, `GRANT SELECT` to `reelvani_app`/`reelvani_worker`) and `downgrade 0006:0005 --sql` (`ALEMBIC_DOWN=0`, `DROP TABLE music_tracks`).
+  - `apps/worker`: `ruff check apps/worker` (`All checks passed!`), `mypy worker` (`Success: no issues found in 20 source files`), `pytest -q` (`17 passed in 0.60s`).
+  - `apps/web`: `npm run lint` (0 errors), `npm run typecheck` (0 errors), `npm run test` (`3 passed, 10 tests passed in 591ms`), `npm run build` (`13/13` static routes + dynamic `/studio/[projectId]/edit`, `WEB_EXITS lint=0 typecheck=0 test=0 build=0`).
+  - Repo checks: `check_env_names.py` (`ok`), `no-sqlite` tracked and untracked scan (`clean`), `fetch(` outside `api-client.ts` (`clean`), em dash check (`clean`).
+  - Not run live yet: real PostgreSQL `0001`-`0006` + `t4` RLS tests, live Redis/arq, live FFmpeg `loudnorm` execution, and real `TTS_PROVIDER` API calls (keys not configured).
+
+## 2026-12-30: Entry 48 (Step 7) Non-destructive edit engine, analysis worker, and 9:16 client-side editor UI
+- Built versioned EDL schema (`apps/api/app/schemas/edl.py`) exported to `packages/shared-contracts/edl.schema.json` (`overlays.tailored_for_mark.preview_only: Literal[True] = True`).
+- Built `apps/api/app/services/editor.py` and `apps/api/app/routers/projects.py` (`GET/PUT /projects/{id}/edl` with `edl_version` optimistic locking returning `409`, `POST /projects/{id}/analyze` queuing `asr.transcribe`, `GET /projects/{id}/suggestions`, `POST /projects/{id}/instructions/preview` via AI Gateway `edit_instruction_to_ops`, `POST /projects/{id}/suggestions/{sid}/apply`).
+- Built `apps/worker/worker/tasks/analyze_engine.py` (FFmpeg `silencedetect` arg list + parser, dead-air cuts, sentence-boundary jump cuts, loudness-peak `1.12x` punch-ins, P1-16 first-3s hook score & fix).
+- Built `/studio/[projectId]/edit` (`apps/web/src/components/studio/video-editor.tsx`) playing client-side from proxy `<video>` applying EDL on obsidian `#0B0F19` 9:16 stage (zero server render, preview-only `"Tailored for [Business]"`, undo/redo stack, one-tap tools, hook check card, typed instruction preview approval).
+- Cleaned `"no SQLite"` wording out of 6 API test docstrings so `.github/workflows/ci.yml`'s strict `no-sqlite` grep passes cleanly.
+- Verified:
+  - `apps/api`: `ruff check .` (`All checks passed!`), `mypy app` (`Success: no issues found in 65 source files`), `pytest -q -k "not test_tenant_isolation"` (`56 passed, 4 deselected, 1 warning in 3.85s`).
+  - `apps/worker`: `ruff check .` (`All checks passed!`), `mypy worker` (`Success: no issues found in 19 source files`), `pytest -q` (`15 passed in 0.52s`).
+  - `apps/web`: `npm run lint` (0 errors), `npm run typecheck` (0 errors), `npm run test` (`3 passed, 10 tests passed in 656ms`), `npm run build` (`13/13` static routes + dynamic `/studio/[projectId]/edit`).
+  - Contracts: `packages/shared-contracts/edl.schema.json` exported; `openapi.json` (`35 paths`) + `api-types.ts` regenerated (`178ms`).
+  - Repo checks: `check_env_names.py` (`ok`), `fetch(` outside `api-client.ts` (clean), CI `no-sqlite` check (clean after docstring cleanup), em dash check (clean).
+  - Not run live yet: `faster-whisper` & FFmpeg live analysis runtime, live PG/Redis tests (see `docs/VERIFY_LOG.md`).
+
 ## 2026-12-30: Entry 45 (Step 6b) AI Gateway, admin panel, and 50-case eval harness
 - Built `apps/api/app/ai/`: `schemas.py` (all 8 tasks: `transcribe`, `clean_captions`, `translate`, `hook_suggest`, `claim_check`, `edit_instruction_to_ops`, `caption_style_suggest`, `tts`), `redaction.py` (phone/email redaction, no media bytes to LLMs, Zero-AI Face Lock), `fallbacks.py` (deterministic rule-based fallbacks), `circuit_breaker.py` (5 failures in 60 s -> open, retry after 60 s), `providers.py` (`OpenAIAdapter`, `GeminiAdapter`, `ClaudeAdapter`, `WhisperAsrAdapter`, `mask_api_key`), and `gateway.py` (kill switch, `ai_assist_enabled`, Redis cache, budgets + 80% cap alert, ordered fallback, JSON schema validation + 1 retry with error, `ai_usage` logging).
 - Added live-safe rule-`t5` migration `0005_admin_ai_rls_and_flags.py` (`prompt_version` on `ai_usage` + narrow `reelvani_admin_ro` SELECT policy, no `BYPASSRLS`). Updated `config.py`, `.env.example`, `billing_ai_audit.py`, `main.py`, `docs/SECURITY.md`, and `docs/API.md`.

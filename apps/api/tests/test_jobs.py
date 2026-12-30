@@ -1,4 +1,4 @@
-"""Step 6 API job tests using fakeredis (no SQLite): transitions, idempotency, cancel, SSE stream."""
+"""Step 6 API job tests using fakeredis: transitions, idempotency, cancel, SSE stream."""
 from __future__ import annotations
 
 import asyncio

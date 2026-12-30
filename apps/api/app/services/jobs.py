@@ -21,7 +21,7 @@ from app.schemas.jobs import JobCreateBody
 ALLOWED_JOB_TRANSITIONS: dict[str, frozenset[str]] = {
     "queued": frozenset({"running", "cancelled"}),
     "running": frozenset({"partial", "done", "failed", "queued", "cancelled"}),
-    "partial": frozenset({"running", "done", "failed", "cancelled"}),
+    "partial": frozenset({"queued", "running", "done", "failed", "cancelled"}),
     "done": frozenset(),
     "failed": frozenset({"queued"}),
     "cancelled": frozenset(),

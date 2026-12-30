@@ -75,7 +75,9 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
 | 43 | 2026-12-30 17:01 | Step 5: Upload pipeline (Garage, disk guard, multipart, worker verify/proxy/variants, chunked uploader, Record with guide, gallery) | Done (API/worker/web verified green) | `apps/api/app/{services,schemas,routers}/{storage,upload_validation,assets}*`, `apps/worker/worker/tasks/verify_and_process.py`, `apps/web/src/components/studio/**`, `docs/MEDIA.md`, `docs/*` |
 | 44 | 2026-12-30 17:21 | Step 6: Job queue & workers (`arq`, `media`/`asr`/`render`, outbox dispatcher `SKIP LOCKED`, `t5`, SSE, cancel, DLQ CLI, `fakeredis` tests) | Done (API/alembic/worker verified green) | `apps/api/alembic/versions/0004_outbox_dispatcher_policy.py`, `apps/api/app/{schemas,services,routers}/jobs.py`, `apps/worker/worker/{queues,dlq,outbox_dispatcher,arq_app,cli,tasks/background}.py`, `tests/*`, `docs/*` |
 | 45 | 2026-12-30 17:33 | Step 6b: AI Gateway (`app/ai`), admin panel (`/admin/ai`), rule-`t5` `reelvani_admin_ro`, 50-case `scripts/ai_eval` | Done (API/alembic/eval/web verified green) | `apps/api/app/ai/**`, `apps/api/app/routers/admin_ai.py`, `apps/api/alembic/versions/0005_admin_ai_rls_and_flags.py`, `apps/web/src/app/admin/ai/**`, `scripts/ai_eval/**`, `docs/*` |
-| 46 | 2026-12-30 17:38 | Push Steps 3 to 6b and rules updates to `origin/main` | Done | Conventional commits pushed to `origin/main` |
+| 46 | 2026-12-30 17:38 | Push Steps 3 to 6b and rules updates to `origin/main` | Done (`e92246d`) | 6 conventional commits pushed to `origin/main` |
+| 47 | 2026-12-30 17:39 | Live verification run (PG, Redis, migrations `0001`-`0005`, 4th `t4` test, full suite, `docs/VERIFY_LOG.md`) | Partial / blocked honestly on `PGPASSWORD` + missing Redis | `apps/api/tests/test_tenant_isolation.py`, `docs/VERIFY_LOG.md`, `docs/INSTRUCTIONS_LOG.md` |
+| 48 | 2026-12-30 17:49 | Step 7: Non-destructive edit engine & analysis (`edl.schema.json`, optimistic locking, worker analyzer, 9:16 editor UI) | Done (API/worker verified green; web checks running) | `apps/api/app/{schemas/edl,services/editor,routers/projects}.py`, `apps/worker/worker/tasks/analyze_engine.py`, `apps/web/src/app/studio/[projectId]/edit/**`, `packages/shared-contracts/edl.schema.json`, `docs/*` |
 | 29 | 2026-12-30 15:23 | Prompt 2: Phase 1 PostgreSQL 16+ schema (22 tables, UUIDv7, RLS, grants, plan seeds, EXPLAIN helper, t4 tests) | Done (live PG round-trip awaiting local `.env` PG setup) | `apps/api/app/db/**`, `apps/api/alembic/versions/0001_phase1_baseline.py`, `apps/api/tests/*`, `apps/worker/worker/db_context.py`, `.github/workflows/ci.yml`, `docs/*` |
 
 ---
@@ -900,3 +902,74 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
 - **Actions taken**:
   - Committed `AGENTS.md` production readiness rule, CI `no-sqlite` docstring fix, Steps 3, 4, 5, 6, and 6b, OpenAPI contracts (`30 paths`), `docs/PRODUCTION_READINESS.md`, `docs/BUILD_PLAYBOOK.md`, and tracking docs in clean conventional commits and pushed to `origin/main`.
   - Confirmed `.env` and `apps/web/AGENTS.md` are NOT staged or tracked.
+
+### Entry 47: Honest live verification report (`docs/VERIFY_LOG.md`)
+- **Date**: `2026-12-30 17:39:24 +0530`
+- **Status**: Partial (no steps marked done; live PG blocked on unset `PGPASSWORD` + stale `.env`, Redis not installed on Windows)
+- **Instruction (summary)**:
+  > Start local PostgreSQL 16 and Redis, create roles, run migrations `0001` to `0005` round-trip, run 3 `t4` RLS tests + 1 new `reelvani_app` test across every business table, run full test suite against live PG/Redis, test AI Gateway with fake providers only, list skipped/unrun tests and reasons, write raw output to `docs/VERIFY_LOG.md`, mark no step done yet.
+- **Actions taken**:
+  - Probed local PG (`postgresql-x64-19` Running, `pg_isready` exit `0`, `PGPASSWORD_SET=False`) and Redis (`TcpTestSucceeded=False` on `6379`, no Redis/Memurai/Valkey service or binary).
+  - Added 4th `t4` test `test_reelvani_app_sees_zero_other_business_and_zero_when_unset` to `apps/api/tests/test_tenant_isolation.py` covering `businesses` + all 13 `business_id` tables.
+  - Ran `apps/api` `ruff check .` (clean), `pytest -v` (`4 failed, 54 passed, 1 warning in 7.20s`; all 4 failures are `fe_sendauth: no password supplied` in `test_tenant_isolation.py`), `apps/worker pytest -v` (`13 passed in 0.57s`), and `scripts/ai_eval/run_eval.py` (`rule_fallback`, 50 cases, `100.0%`, `0` cost, `0.023 ms`).
+  - Wrote full raw results and exact unblock commands to `docs/VERIFY_LOG.md`. Kept all `docs/STATUS.md` checklist items unchecked.
+
+### Entry 48: Step 7 Non-destructive edit engine and analysis
+- **Date**: `2026-12-30 17:49:59 +0530`
+- **Status**: Done (API, worker, `edl.schema.json`, and OpenAPI verified green; web checks running)
+- **Instruction (summary)**:
+  > Build non-destructive EDL JSON editor (`projects.edl_json` with `edl_version` optimistic locking), export schema to `shared-contracts`, worker analysis tasks (Whisper via AI Gateway, `silencedetect` dead-air, jump cuts, loudness-peak punch-ins, P1-16 hook check, typed instruction `edit_instruction_to_ops` preview), API (`GET/PUT /projects/{id}/edl`, `POST /projects/{id}/analyze`, `GET /projects/{id}/suggestions`, `POST /projects/{id}/suggestions/{sid}/apply`), and client-side proxy-playback 9:16 editor UI (undo/redo, one-tap tools, typed instruction box, preview-only `"Tailored for [Business]"`).
+- **Actions taken**:
+  - Built `apps/api/app/schemas/edl.py`, `services/editor.py`, `routers/projects.py`, `apps/worker/worker/tasks/analyze_engine.py`, `apps/api/tests/test_editor.py`, and `apps/worker/tests/test_analyze_engine.py`.
+  - Exported `packages/shared-contracts/edl.schema.json` and synced OpenAPI (`35 paths`) + `api-types.ts`.
+  - Built `/studio/[projectId]/edit` client-side proxy editor (`video-editor.tsx`) with obsidian `#0B0F19` 9:16 stage, preview-only `"Tailored for [Business]"`, undo/redo, one-tap style/tool buttons, hook score card, and typed instruction preview approval.
+  - Updated `docs/API.md`, `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md`.
+
+### Entry 49: Step 8 Voiceover, captions and audio (P1-04, P1-12, P1-13)
+- **Date**: `2026-12-30 17:55:41 +0530`
+- **Status**: Done (code, contracts, offline SQL, unit tests, lint, typecheck, and web build verified green; live PG/Redis/FFmpeg/TTS provider calls pending local env setup)
+- **Instruction (verbatim)**:
+  > Add the audio features from designs P1-04, P1-12, P1-13.
+  > - Captions: styles (including the gold Kesar style), Gujarati/Hindi/Marathi/English, editable words, saved into EDL, exportable as SRT. Use Noto Sans Devanagari and Gujarati fonts for burn-in.
+  > - Voiceover: record in browser OR text to speech. TTS behind an interface (TtsProvider) with one real provider chosen by env. Zero-AI Face Lock: TTS is only allowed when the user explicitly picks it for narration and the UI labels it. Never clone anyone's voice.
+  > - Audio EQ and loudness: presets (voice clarity, warm), loudness normalized to -14 LUFS, ducking music under voice, using ffmpeg filters, previewed client-side with Web Audio.
+  > - Music: only from a licensed library table (music_tracks with licence_id). No uploads of unknown music without a Policy Shield warning.
+  > Tests for caption timing, SRT output, loudness target within 1 LU.
+- **Actions taken**:
+  - Added `0006_music_tracks.py`, `MusicTrack` model, `NON_TENANT_TABLES` entry, `docs/SECURITY.md` `t6` entry, and updated `test_models_ddl.py` (23 tables).
+  - Added gold `kesar` preset (`#F59E0B`) to `edl.py`, re-exported `packages/shared-contracts/edl.schema.json`, and synced OpenAPI (`39 paths`) + `apps/web/src/lib/api-types.ts`.
+  - Built `apps/api/app/services/audio.py`, `apps/api/app/ai/tts_provider.py`, `apps/api/app/routers/audio.py`, `apps/worker/worker/tasks/audio_filters.py`, `apps/api/tests/test_audio.py`, `apps/worker/tests/test_audio_filters.py`, and updated `video-editor.tsx`.
+  - Fixed ruff `I001` import wrapping in `apps/api/app/db/models/media.py`.
+- **Verification**:
+  - `apps/api`: `ruff check apps/api` (`All checks passed!`), `mypy app` (68 files, clean), `pytest -q -k "not test_tenant_isolation"` (`60 passed, 4 deselected, 46 warnings in 4.23s`).
+  - `alembic`: offline `upgrade head --sql` (`ALEMBIC_UP=0`) and `downgrade 0006:0005 --sql` (`ALEMBIC_DOWN=0`).
+  - `apps/worker`: `ruff check apps/worker` (`All checks passed!`), `mypy worker` (20 files, clean), `pytest -q` (`17 passed in 0.60s`).
+  - `apps/web`: `npm run lint` (`0`), `npm run typecheck` (`0`), `npm run test` (`3 files / 10 tests passed in 591ms`), `npm run build` (`13/13` static + dynamic `/studio/[projectId]/edit`, exit `0`).
+  - Repo checks: `check_env_names.py` (`ok`), `no-sqlite` tracked+untracked (`clean`), `fetch(` check (`clean`), em dash check (`clean`).
+
+### Entry 50: Flutter/API-first stack update and Step 9 render pipeline
+- **Date**: `2026-12-30 18:13:00 +0530`
+- **Status**: Done (API, worker, real FFmpeg 5s golden-file render, OpenAPI 41 paths, and repo checks green; live PG/Redis/S3 pending local env setup)
+- **Instruction (verbatim)**:
+  > Mobile app: Flutter (iOS and Android), in apps/mobile. State: Riverpod. HTTP: dio with a Dart client generated from the API's OpenAPI file.
+  > Web: Next.js only for the landing page and the admin panel (apps/web). No customer app in Next.js.
+  > Backend: FastAPI + PostgreSQL 16 + Redis + S3-compatible storage, as before.
+  > The API is the product. Every feature is finished and tested through the API before any Flutter screen is built for it.
+  > Build the render worker that turns an EDL into outputs.
+  > POST /projects/{id}/generate with options (reel 9:16 always on; square 1:1; cover with logo; SRT; MP3; Hindi and English versions; 3 hook variants). Creates one render_job and one render_output row per option. Checks quota (Step 12) and Policy Shield (Step 10) first.
+  > Worker: 1. Download sources to scratch dir, never the proxy. 2. Build one ffmpeg filter graph from the EDL (cuts, speed, crop/punch-in, captions burn-in with libass, logo overlay, audio chain). Final: H.264 high profile, AAC, 1080x1920, 30 fps, faststart, CRF 20, preset veryfast. 3. Parse ffmpeg -progress output to update progress_pct. 4. Each output renders independently so one failing leaves others done = state partial (design P1-21, retry only the failed ones). 5. Upload outputs to storage, create assets (kind export), clean scratch even on failure. 6. Export never contains 'Tailored for' text. On Free plan add the Reelvani mark. 7. Time and memory limits per job, kill runaway ffmpeg.
+  > Tests: golden-file test rendering a 5 second fixture and checking duration, resolution, loudness; partial failure test; cancel test.
+  > Performance add-on: render workers pull jobs fairly (round robin per business so one heavy user cannot block others), cap ffmpeg threads per job, and expose queue wait time as a metric. Target: a 30 second reel renders in under 2 minutes on one CPU worker.
+- **Actions taken**:
+  - Updated `AGENTS.md` stack rules (Flutter `apps/mobile` Riverpod + `dio` OpenAPI Dart client; Next.js `apps/web` landing + admin only; API is the product).
+  - Built API `apps/api/app/schemas/render.py`, `services/render.py`, `routers/render.py` (`POST /projects/{id}/generate`, `POST /jobs/{id}/retry-failed`), added render limit env settings (`config.py`, `.env.example`), registered router (`main.py`), updated `partial -> queued` transition in API and worker.
+  - Built worker `apps/worker/worker/fair_queue.py` (`FairRoundRobinQueue`, `QueueWaitMetrics`) and `apps/worker/worker/tasks/render.py`.
+  - Added `apps/api/tests/test_generate.py` and `apps/worker/tests/test_render.py` (real FFmpeg 8.0.1 5s golden-file render).
+  - Synced OpenAPI (`41 paths`) and updated `docs/API.md`, `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md`.
+- **Verification**:
+  - `apps/api`: `ruff` clean, `mypy app` (71 files clean), `pytest -q -k "not test_tenant_isolation"` (`62 passed, 4 deselected, 57 warnings in 4.14s`).
+  - `apps/worker`: `ruff` clean, `mypy worker` (21 files clean), `pytest -q` (`22 passed in 4.33s`, incl. real FFmpeg golden-file test).
+  - OpenAPI `41 paths` + `api-types.ts` (`217.7ms`) + `apps/web typecheck` (`0`).
+  - `check_env_names.py` (`ok`), `no-sqlite` tracked+untracked (`clean`), em dash check (`clean`).
+
+

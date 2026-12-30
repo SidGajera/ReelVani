@@ -33,6 +33,12 @@ export type ProviderStatusItem = components["schemas"]["ProviderStatusItem"];
 export type ProviderTestResponse = components["schemas"]["ProviderTestResponse"];
 export type RouteItem = components["schemas"]["RouteItem"];
 export type KillSwitchResponse = components["schemas"]["KillSwitchResponse"];
+export type EdlDocument = components["schemas"]["EdlDocument"];
+export type EdlStateResponse = components["schemas"]["EdlStateResponse"];
+export type SuggestionsResponse = components["schemas"]["SuggestionsResponse"];
+export type SuggestionItem = components["schemas"]["SuggestionItem"];
+export type InstructionPreviewResponse = components["schemas"]["InstructionPreviewResponse"];
+export type AnalyzeResponse = components["schemas"]["AnalyzeResponse"];
 
 export class ApiError extends Error {
   constructor(public user: UserError, public status?: number) {
@@ -364,5 +370,64 @@ export function setAdminAiKillSwitch(enabled: boolean): Promise<KillSwitchRespon
   return api<KillSwitchResponse>("/admin/ai/kill-switch", {
     method: "PUT",
     body: JSON.stringify({ enabled }),
+  });
+}
+
+export function fetchProjectEdl(businessId: string, projectId: string): Promise<EdlStateResponse> {
+  return api<EdlStateResponse>(`/projects/${projectId}/edl`, { businessId });
+}
+
+export function saveProjectEdl(
+  businessId: string,
+  projectId: string,
+  expectedEdlVersion: number,
+  edl: EdlDocument,
+): Promise<EdlStateResponse> {
+  return api<EdlStateResponse>(`/projects/${projectId}/edl`, {
+    method: "PUT",
+    body: JSON.stringify({ expected_edl_version: expectedEdlVersion, edl }),
+    businessId,
+  });
+}
+
+export function analyzeProject(
+  businessId: string,
+  projectId: string,
+  language: "gu" | "hi" | "mr" | "en",
+): Promise<AnalyzeResponse> {
+  return api<AnalyzeResponse>(`/projects/${projectId}/analyze`, {
+    method: "POST",
+    body: JSON.stringify({ language, include_hook_check: true }),
+    businessId,
+  });
+}
+
+export function fetchProjectSuggestions(
+  businessId: string,
+  projectId: string,
+): Promise<SuggestionsResponse> {
+  return api<SuggestionsResponse>(`/projects/${projectId}/suggestions`, { businessId });
+}
+
+export function previewEditInstruction(
+  businessId: string,
+  projectId: string,
+  instruction: string,
+): Promise<InstructionPreviewResponse> {
+  return api<InstructionPreviewResponse>(`/projects/${projectId}/instructions/preview`, {
+    method: "POST",
+    body: JSON.stringify({ instruction }),
+    businessId,
+  });
+}
+
+export function applyProjectSuggestion(
+  businessId: string,
+  projectId: string,
+  suggestionId: string,
+): Promise<EdlStateResponse> {
+  return api<EdlStateResponse>(`/projects/${projectId}/suggestions/${suggestionId}/apply`, {
+    method: "POST",
+    businessId,
   });
 }

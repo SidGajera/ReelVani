@@ -28,6 +28,7 @@ EXPECTED_TABLES = {
     "otp_codes",
     "refresh_tokens",
     "outbox_events",
+    "music_tracks",
 }
 
 

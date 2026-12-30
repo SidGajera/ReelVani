@@ -133,6 +133,16 @@ class Settings(BaseSettings):
     gemini_api_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     anthropic_api_base_url: str = "https://api.anthropic.com/v1"
 
+    # TTS voiceover provider (Zero-AI Face Lock: narration only, never cloning)
+    tts_provider: Literal["none", "openai"] = "none"
+    tts_timeout_seconds: float = Field(default=15.0, gt=1.0, le=60.0)
+
+    # Render worker resource limits (Step 9: thread cap, timeout, memory cap)
+    render_job_timeout_seconds: int = Field(default=180, ge=15, le=900)
+    render_memory_limit_mb: int = Field(default=1024, ge=256, le=8192)
+    render_ffmpeg_threads: int = Field(default=2, ge=1, le=16)
+    render_scratch_root: str = ""
+
     # Billing and observability
     razorpay_key_id: str = ""
     razorpay_key_secret: str = ""

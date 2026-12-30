@@ -109,6 +109,27 @@ Separate `admin_users` role (MFA required) + CSRF token required on every state-
 - `PUT /admin/ai/kill-switch`: global AI kill switch forcing rule-based fallbacks.
 - `GET /admin/ai/dashboard`: cost/cap alert at 80 percent, missing-provider warnings, provider statuses, and routes. Reads `ai_usage` via rule-`t5` `reelvani_admin_ro` role.
 
+### Step 7 non-destructive edit engine (`apps/api/app/routers/projects.py`)
+All scoped by `get_current_business` (`X-Business-Id` + PostgreSQL RLS). EDL schema exported to `packages/shared-contracts/edl.schema.json` (`overlays.tailored_for_mark.preview_only` hard-locked to `true`).
+- `GET /projects/{project_id}/edl`: returns `edl_version` and `edl` JSON.
+- `PUT /projects/{project_id}/edl`: saves EDL with optimistic locking (`expected_edl_version`; returns `409 edl_version_conflict` if stale).
+- `POST /projects/{project_id}/analyze`: queues Whisper transcription (`asr.transcribe`) + silence/jump-cut/punch-in/hook check via `outbox_events`.
+- `GET /projects/{project_id}/suggestions`: returns analysis suggestions and P1-16 hook score/fix.
+- `POST /projects/{project_id}/instructions/preview`: converts typed edit instructions (`"cut the pauses"`, `"zoom on the price"`) via AI Gateway `edit_instruction_to_ops` into an approval preview.
+- `POST /projects/{project_id}/suggestions/{sid}/apply`: applies an approved suggestion non-destructively onto `projects.edl_json` and bumps `edl_version`.
+
+### Step 8 voiceover, captions, and audio (`apps/api/app/routers/audio.py`)
+All project-scoped routes use `get_current_business` (`X-Business-Id` + PostgreSQL RLS). Caption style presets include gold `kesar` (`#F59E0B`), and burn-in selects `Noto Sans Gujarati` / `Noto Sans Devanagari` / `Plus Jakarta Sans`.
+- `GET /projects/{project_id}/captions.srt`: exports timed EDL captions as UTF-8 SubRip (`.srt`) with `X-Caption-Font` header.
+- `GET /music-tracks`: lists active licensed tracks from `music_tracks` (verified unique `licence_id`, max 50).
+- `POST /music/policy-check`: Policy Shield warning when an uploaded music track has no `licence_id`.
+- `POST /projects/{project_id}/voiceover/tts`: narration TTS behind `TtsProvider` env selection (`TTS_PROVIDER`). Zero-AI Face Lock enforced: requires explicit `user_confirmed_narration=true`, refuses `voice_clone_requested=true`, and returns a labeled narration response.
+
+### Step 9 render pipeline (`apps/api/app/routers/render.py`)
+All scoped by `get_current_business` (`X-Business-Id` + PostgreSQL RLS).
+- `POST /projects/{project_id}/generate` (`202` created, `200` duplicate `idempotency_key`): checks idempotency first, then Policy Shield (blocks on latest `result='block'`, `409`), then atomic plan quota (`SELECT ... FOR UPDATE` on `businesses`; `402` when Free 3/month reached; Studio unlimited and `watermark_free=true`). Creates 1 `render_job` and 1 `render_output` per option (`reel_9_16` always on, `square_1_1`, `cover_with_logo`, `srt`, `mp3`, `hindi_version`, `english_version`, 3 `hook_variants`), queues `outbox_events` (`topic="render.job"`), and writes `audit_log` (`export.generate_requested`). Includes reassurance line: `"Nothing posts without your approval. Easy undo anytime."`.
+- `POST /jobs/{job_id}/retry-failed` (`202`): P1-21 targeted retry resetting only `failed` `render_output` rows back to `queued` while keeping `done` outputs intact, enqueueing `outbox_events` with `only_output_ids`.
+
 ## OpenAPI contract sync
 Export the FastAPI schema and regenerate TypeScript types for `apps/web`:
 ```bash

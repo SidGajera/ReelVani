@@ -1,4 +1,4 @@
-"""Comprehensive Step 3 auth tests (no SQLite: uses an in-memory async session test double).
+"""Comprehensive Step 3 auth tests (uses an in-memory async session test double).
 
 Covers: OTP request outbox queueing, 30s cooldown, phone/IP rate limits, wrong code,
 expired code, brute force lockout (5 attempts), user-only creation on first verify,
@@ -52,7 +52,7 @@ class _ExecuteResult:
 
 
 class FakeAsyncSession:
-    """Minimal async session double for testing auth logic without SQLite."""
+    """Minimal async session double for testing auth logic in memory."""
 
     def __init__(self) -> None:
         self.otp_codes: list[OtpCode] = []

@@ -14,8 +14,9 @@ Newest explicit instruction wins when older docs conflict; keep `docs/PROMPT_REE
 - **Out of scope (do not add)**: Phases 2 to 4 (templates, scheduling, ads).
 
 ## Stack
-- **Web**: Next.js (App Router, TypeScript strict, PWA) in `apps/web`.
-- **API**: FastAPI + SQLAlchemy 2 (async, `asyncpg`) + Alembic in `apps/api`.
+- **Mobile**: Flutter (iOS and Android) in `apps/mobile`. State: Riverpod. HTTP: `dio` with a Dart client generated from the API's OpenAPI file.
+- **Web**: Next.js (App Router, TypeScript strict) in `apps/web` ONLY for the landing page and the admin panel (no customer app in Next.js).
+- **API**: FastAPI + SQLAlchemy 2 (async, `asyncpg`) + Alembic in `apps/api`. The API is the product: every feature is finished and tested through the API before any Flutter screen is built for it.
 - **Database**: PostgreSQL 16 or newer (UTF8, `TIMESTAMPTZ` UTC, `JSONB`, RLS).
 - **Queue**: Redis queue.
 - **Storage**: S3-compatible object storage (on the same Hostinger VPS to start, Cloudflare R2 later).

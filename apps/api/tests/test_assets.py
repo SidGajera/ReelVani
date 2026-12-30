@@ -1,4 +1,4 @@
-"""Step 5 media upload tests (no SQLite): magic bytes, oversize, resume, tenant isolation, 150 KB list budget."""
+"""Step 5 media upload tests: magic bytes, oversize, resume, tenant isolation, 150 KB list budget."""
 from __future__ import annotations
 
 import uuid

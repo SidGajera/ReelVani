@@ -1,0 +1,355 @@
+{
+  "$defs": {
+    "AudioTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "voiceover_asset_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Voiceover Asset Id"
+        },
+        "music_asset_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Music Asset Id"
+        },
+        "ducking_enabled": {
+          "default": true,
+          "title": "Ducking Enabled",
+          "type": "boolean"
+        },
+        "ducking_db": {
+          "default": -12.0,
+          "maximum": 0.0,
+          "minimum": -30.0,
+          "title": "Ducking Db",
+          "type": "number"
+        },
+        "eq_preset": {
+          "default": "voice_clarity",
+          "enum": [
+            "natural",
+            "voice_clarity",
+            "warm"
+          ],
+          "title": "Eq Preset",
+          "type": "string"
+        }
+      },
+      "title": "AudioTrack",
+      "type": "object"
+    },
+    "CaptionTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "default": "gu",
+          "enum": [
+            "gu",
+            "hi",
+            "mr",
+            "en"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "style_preset": {
+          "default": "clean_bottom",
+          "enum": [
+            "clean_bottom",
+            "warm_pill",
+            "crisp_card",
+            "kesar"
+          ],
+          "title": "Style Preset",
+          "type": "string"
+        },
+        "highlight_hex": {
+          "default": "#059669",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Highlight Hex",
+          "type": "string"
+        },
+        "words": {
+          "items": {
+            "$ref": "#/$defs/CaptionWord"
+          },
+          "maxItems": 2000,
+          "title": "Words",
+          "type": "array"
+        }
+      },
+      "title": "CaptionTrack",
+      "type": "object"
+    },
+    "CaptionWord": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "start_ms": {
+          "maximum": 180000,
+          "minimum": 0,
+          "title": "Start Ms",
+          "type": "integer"
+        },
+        "end_ms": {
+          "maximum": 180000,
+          "minimum": 1,
+          "title": "End Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "text",
+        "start_ms",
+        "end_ms"
+      ],
+      "title": "CaptionWord",
+      "type": "object"
+    },
+    "CropKeyframe": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 180000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "scale": {
+          "default": 1.0,
+          "maximum": 2.0,
+          "minimum": 1.0,
+          "title": "Scale",
+          "type": "number"
+        },
+        "x": {
+          "default": 0.5,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0.5,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "at_ms"
+      ],
+      "title": "CropKeyframe",
+      "type": "object"
+    },
+    "OutputSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "aspect_ratio": {
+          "default": "9:16",
+          "enum": [
+            "9:16",
+            "1:1"
+          ],
+          "title": "Aspect Ratio",
+          "type": "string"
+        },
+        "width": {
+          "default": 1080,
+          "maximum": 1080,
+          "minimum": 360,
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "default": 1920,
+          "maximum": 1920,
+          "minimum": 360,
+          "title": "Height",
+          "type": "integer"
+        },
+        "fps": {
+          "default": 30,
+          "enum": [
+            24,
+            30,
+            60
+          ],
+          "title": "Fps",
+          "type": "integer"
+        },
+        "watermark_free": {
+          "default": false,
+          "title": "Watermark Free",
+          "type": "boolean"
+        }
+      },
+      "title": "OutputSettings",
+      "type": "object"
+    },
+    "OverlayTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "logo_asset_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Logo Asset Id"
+        },
+        "logo_position": {
+          "default": "top_right",
+          "enum": [
+            "top_left",
+            "top_right",
+            "bottom_left",
+            "bottom_right",
+            "none"
+          ],
+          "title": "Logo Position",
+          "type": "string"
+        },
+        "tailored_for_mark": {
+          "$ref": "#/$defs/TailoredForMark"
+        }
+      },
+      "title": "OverlayTrack",
+      "type": "object"
+    },
+    "TailoredForMark": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "text": {
+          "default": "Tailored for Your Studio",
+          "maxLength": 120,
+          "title": "Text",
+          "type": "string"
+        },
+        "preview_only": {
+          "const": true,
+          "default": true,
+          "title": "Preview Only",
+          "type": "boolean"
+        }
+      },
+      "title": "TailoredForMark",
+      "type": "object"
+    },
+    "VideoClipItem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "source_asset_id": {
+          "format": "uuid",
+          "title": "Source Asset Id",
+          "type": "string"
+        },
+        "in_ms": {
+          "maximum": 180000,
+          "minimum": 0,
+          "title": "In Ms",
+          "type": "integer"
+        },
+        "out_ms": {
+          "maximum": 180000,
+          "minimum": 1,
+          "title": "Out Ms",
+          "type": "integer"
+        },
+        "speed": {
+          "default": 1.0,
+          "maximum": 4.0,
+          "minimum": 0.25,
+          "title": "Speed",
+          "type": "number"
+        },
+        "crop_keyframes": {
+          "items": {
+            "$ref": "#/$defs/CropKeyframe"
+          },
+          "maxItems": 40,
+          "title": "Crop Keyframes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "source_asset_id",
+        "in_ms",
+        "out_ms"
+      ],
+      "title": "VideoClipItem",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "video_clips": {
+      "items": {
+        "$ref": "#/$defs/VideoClipItem"
+      },
+      "maxItems": 50,
+      "title": "Video Clips",
+      "type": "array"
+    },
+    "captions": {
+      "$ref": "#/$defs/CaptionTrack"
+    },
+    "audio": {
+      "$ref": "#/$defs/AudioTrack"
+    },
+    "overlays": {
+      "$ref": "#/$defs/OverlayTrack"
+    },
+    "output": {
+      "$ref": "#/$defs/OutputSettings"
+    }
+  },
+  "title": "EdlDocument",
+  "type": "object"
+}

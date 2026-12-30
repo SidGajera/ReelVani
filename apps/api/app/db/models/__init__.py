@@ -12,7 +12,7 @@ from app.db.models.billing_ai_audit import (
 )
 from app.db.models.business import BrandMemory, Business, BusinessMember
 from app.db.models.jobs import OutboxEvent, PolicyCheck, RenderJob, RenderOutput
-from app.db.models.media import Asset, Project, ProjectAsset
+from app.db.models.media import Asset, MusicTrack, Project, ProjectAsset
 from app.db.models.user import AdminUser, OtpCode, RefreshToken, User
 
 TENANT_RLS_TABLES: tuple[str, ...] = (
@@ -41,6 +41,7 @@ NON_TENANT_TABLES: tuple[str, ...] = (
     "ai_routes",
     "ai_provider_settings",
     "prompt_templates",
+    "music_tracks",
 )
 
 __all__ = [
@@ -54,6 +55,7 @@ __all__ = [
     "BrandMemory",
     "Business",
     "BusinessMember",
+    "MusicTrack",
     "NON_TENANT_TABLES",
     "OtpCode",
     "OutboxEvent",

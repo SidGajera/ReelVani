@@ -42,7 +42,7 @@ class _Rows:
 
 
 class FakeOnboardingSession:
-    """In-memory async session test double (no SQLite anywhere)."""
+    """In-memory async session test double."""
 
     def __init__(self) -> None:
         self.users: list[User] = []

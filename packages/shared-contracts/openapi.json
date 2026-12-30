@@ -53,6 +53,55 @@
         "title": "AdminDashboardResponse",
         "type": "object"
       },
+      "AnalyzeRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "include_hook_check": {
+            "default": true,
+            "title": "Include Hook Check",
+            "type": "boolean"
+          },
+          "language": {
+            "default": "gu",
+            "enum": [
+              "gu",
+              "hi",
+              "mr",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "title": "AnalyzeRequestBody",
+        "type": "object"
+      },
+      "AnalyzeResponse": {
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "status": {
+            "const": "queued",
+            "default": "queued",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "job_id"
+        ],
+        "title": "AnalyzeResponse",
+        "type": "object"
+      },
       "AssetListItem": {
         "properties": {
           "blur_placeholder": {
@@ -200,6 +249,59 @@
           }
         },
         "title": "AssetListResponse",
+        "type": "object"
+      },
+      "AudioTrack": {
+        "additionalProperties": false,
+        "properties": {
+          "ducking_db": {
+            "default": -12.0,
+            "maximum": 0.0,
+            "minimum": -30.0,
+            "title": "Ducking Db",
+            "type": "number"
+          },
+          "ducking_enabled": {
+            "default": true,
+            "title": "Ducking Enabled",
+            "type": "boolean"
+          },
+          "eq_preset": {
+            "default": "voice_clarity",
+            "enum": [
+              "natural",
+              "voice_clarity",
+              "warm"
+            ],
+            "title": "Eq Preset",
+            "type": "string"
+          },
+          "music_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Music Asset Id"
+          },
+          "voiceover_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voiceover Asset Id"
+          }
+        },
+        "title": "AudioTrack",
         "type": "object"
       },
       "BrandMemoryItem": {
@@ -798,6 +900,79 @@
         "title": "BusinessUpdateBody",
         "type": "object"
       },
+      "CaptionTrack": {
+        "additionalProperties": false,
+        "properties": {
+          "highlight_hex": {
+            "default": "#059669",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Highlight Hex",
+            "type": "string"
+          },
+          "language": {
+            "default": "gu",
+            "enum": [
+              "gu",
+              "hi",
+              "mr",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "style_preset": {
+            "default": "clean_bottom",
+            "enum": [
+              "clean_bottom",
+              "warm_pill",
+              "crisp_card",
+              "kesar"
+            ],
+            "title": "Style Preset",
+            "type": "string"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/CaptionWord"
+            },
+            "maxItems": 2000,
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "title": "CaptionTrack",
+        "type": "object"
+      },
+      "CaptionWord": {
+        "additionalProperties": false,
+        "properties": {
+          "end_ms": {
+            "maximum": 180000.0,
+            "minimum": 1.0,
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "start_ms": {
+            "maximum": 180000.0,
+            "minimum": 0.0,
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "start_ms",
+          "end_ms"
+        ],
+        "title": "CaptionWord",
+        "type": "object"
+      },
       "CompletedPartInput": {
         "additionalProperties": false,
         "properties": {
@@ -821,6 +996,43 @@
         "title": "CompletedPartInput",
         "type": "object"
       },
+      "CropKeyframe": {
+        "additionalProperties": false,
+        "properties": {
+          "at_ms": {
+            "maximum": 180000.0,
+            "minimum": 0.0,
+            "title": "At Ms",
+            "type": "integer"
+          },
+          "scale": {
+            "default": 1.0,
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Scale",
+            "type": "number"
+          },
+          "x": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "at_ms"
+        ],
+        "title": "CropKeyframe",
+        "type": "object"
+      },
       "DependencyStatus": {
         "properties": {
           "detail": {
@@ -841,6 +1053,244 @@
           "status"
         ],
         "title": "DependencyStatus",
+        "type": "object"
+      },
+      "EdlDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "audio": {
+            "$ref": "#/components/schemas/AudioTrack"
+          },
+          "captions": {
+            "$ref": "#/components/schemas/CaptionTrack"
+          },
+          "output": {
+            "$ref": "#/components/schemas/OutputSettings"
+          },
+          "overlays": {
+            "$ref": "#/components/schemas/OverlayTrack"
+          },
+          "schema_version": {
+            "const": "1.0",
+            "default": "1.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "video_clips": {
+            "items": {
+              "$ref": "#/components/schemas/VideoClipItem"
+            },
+            "maxItems": 50,
+            "title": "Video Clips",
+            "type": "array"
+          }
+        },
+        "title": "EdlDocument",
+        "type": "object"
+      },
+      "EdlStateResponse": {
+        "properties": {
+          "edl": {
+            "$ref": "#/components/schemas/EdlDocument"
+          },
+          "edl_version": {
+            "title": "Edl Version",
+            "type": "integer"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "edl_version",
+          "edl"
+        ],
+        "title": "EdlStateResponse",
+        "type": "object"
+      },
+      "EdlUpdateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "edl": {
+            "$ref": "#/components/schemas/EdlDocument"
+          },
+          "expected_edl_version": {
+            "minimum": 1.0,
+            "title": "Expected Edl Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_edl_version",
+          "edl"
+        ],
+        "title": "EdlUpdateBody",
+        "type": "object"
+      },
+      "GenerateOptions": {
+        "additionalProperties": false,
+        "description": "Export options requested by the user. reel_9_16 is always enabled.",
+        "properties": {
+          "cover_with_logo": {
+            "default": false,
+            "title": "Cover With Logo",
+            "type": "boolean"
+          },
+          "english_version": {
+            "default": false,
+            "title": "English Version",
+            "type": "boolean"
+          },
+          "hindi_version": {
+            "default": false,
+            "title": "Hindi Version",
+            "type": "boolean"
+          },
+          "hook_variants": {
+            "default": false,
+            "title": "Hook Variants",
+            "type": "boolean"
+          },
+          "mp3": {
+            "default": false,
+            "title": "Mp3",
+            "type": "boolean"
+          },
+          "reel_9_16": {
+            "const": true,
+            "default": true,
+            "title": "Reel 9 16",
+            "type": "boolean"
+          },
+          "square_1_1": {
+            "default": false,
+            "title": "Square 1 1",
+            "type": "boolean"
+          },
+          "srt": {
+            "default": false,
+            "title": "Srt",
+            "type": "boolean"
+          }
+        },
+        "title": "GenerateOptions",
+        "type": "object"
+      },
+      "GenerateRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "options": {
+            "$ref": "#/components/schemas/GenerateOptions"
+          }
+        },
+        "required": [
+          "idempotency_key"
+        ],
+        "title": "GenerateRequestBody",
+        "type": "object"
+      },
+      "GenerateResponse": {
+        "properties": {
+          "business_id": {
+            "format": "uuid",
+            "title": "Business Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/RenderOutputResponse"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "plan_code": {
+            "title": "Plan Code",
+            "type": "string"
+          },
+          "progress_pct": {
+            "title": "Progress Pct",
+            "type": "integer"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "queue_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Position"
+          },
+          "reassurance": {
+            "default": "Nothing posts without your approval. Easy undo anytime.",
+            "title": "Reassurance",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "partial",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "watermark_free": {
+            "title": "Watermark Free",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "job_id",
+          "business_id",
+          "project_id",
+          "state",
+          "progress_pct",
+          "watermark_free",
+          "plan_code",
+          "outputs",
+          "created_at"
+        ],
+        "title": "GenerateResponse",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -866,6 +1316,40 @@
           }
         },
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "InstructionPreviewResponse": {
+        "properties": {
+          "degraded": {
+            "default": false,
+            "title": "Degraded",
+            "type": "boolean"
+          },
+          "degraded_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Degraded Reason"
+          },
+          "requires_approval": {
+            "const": true,
+            "default": true,
+            "title": "Requires Approval",
+            "type": "boolean"
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/SuggestionItem"
+          }
+        },
+        "required": [
+          "suggestion"
+        ],
+        "title": "InstructionPreviewResponse",
         "type": "object"
       },
       "JobCancelResponse": {
@@ -1291,6 +1775,103 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "MusicPolicyCheckBody": {
+        "additionalProperties": false,
+        "properties": {
+          "licence_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Id"
+          }
+        },
+        "title": "MusicPolicyCheckBody",
+        "type": "object"
+      },
+      "MusicPolicyCheckResponse": {
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "allowed",
+          "code",
+          "message"
+        ],
+        "title": "MusicPolicyCheckResponse",
+        "type": "object"
+      },
+      "MusicTrackItem": {
+        "properties": {
+          "bpm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bpm"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "licence_id": {
+            "title": "Licence Id",
+            "type": "string"
+          },
+          "mood": {
+            "title": "Mood",
+            "type": "string"
+          },
+          "storage_key": {
+            "title": "Storage Key",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "mood",
+          "duration_ms",
+          "licence_id",
+          "storage_key"
+        ],
+        "title": "MusicTrackItem",
+        "type": "object"
+      },
       "OtpRequestBody": {
         "additionalProperties": false,
         "properties": {
@@ -1369,6 +1950,85 @@
           "code"
         ],
         "title": "OtpVerifyBody",
+        "type": "object"
+      },
+      "OutputSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "aspect_ratio": {
+            "default": "9:16",
+            "enum": [
+              "9:16",
+              "1:1"
+            ],
+            "title": "Aspect Ratio",
+            "type": "string"
+          },
+          "fps": {
+            "default": 30,
+            "enum": [
+              24,
+              30,
+              60
+            ],
+            "title": "Fps",
+            "type": "integer"
+          },
+          "height": {
+            "default": 1920,
+            "maximum": 1920.0,
+            "minimum": 360.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "watermark_free": {
+            "default": false,
+            "title": "Watermark Free",
+            "type": "boolean"
+          },
+          "width": {
+            "default": 1080,
+            "maximum": 1080.0,
+            "minimum": 360.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "title": "OutputSettings",
+        "type": "object"
+      },
+      "OverlayTrack": {
+        "additionalProperties": false,
+        "properties": {
+          "logo_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Asset Id"
+          },
+          "logo_position": {
+            "default": "top_right",
+            "enum": [
+              "top_left",
+              "top_right",
+              "bottom_left",
+              "bottom_right",
+              "none"
+            ],
+            "title": "Logo Position",
+            "type": "string"
+          },
+          "tailored_for_mark": {
+            "$ref": "#/components/schemas/TailoredForMark"
+          }
+        },
+        "title": "OverlayTrack",
         "type": "object"
       },
       "PresignedPartSchema": {
@@ -1657,6 +2317,122 @@
         "title": "RefreshBody",
         "type": "object"
       },
+      "RenderOutputResponse": {
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "reel_mp4",
+              "square_mp4",
+              "cover_jpg",
+              "captions_srt",
+              "audio_mp3",
+              "lang_variant",
+              "hook_variant"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "partial",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state"
+        ],
+        "title": "RenderOutputResponse",
+        "type": "object"
+      },
+      "RetryFailedResponse": {
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kept_done_count": {
+            "title": "Kept Done Count",
+            "type": "integer"
+          },
+          "retried_output_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Retried Output Ids",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "partial",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "state",
+          "retried_output_ids",
+          "kept_done_count"
+        ],
+        "title": "RetryFailedResponse",
+        "type": "object"
+      },
       "RouteItem": {
         "properties": {
           "enabled": {
@@ -1763,6 +2539,131 @@
         "title": "SignedAssetUrlResponse",
         "type": "object"
       },
+      "SuggestionItem": {
+        "properties": {
+          "applied": {
+            "default": false,
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "dead_air",
+              "jump_cut",
+              "punch_in",
+              "hook_fix",
+              "typed_instruction"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "description"
+        ],
+        "title": "SuggestionItem",
+        "type": "object"
+      },
+      "SuggestionsResponse": {
+        "properties": {
+          "hook_fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hook Fix"
+          },
+          "hook_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hook Score"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "SuggestionsResponse",
+        "type": "object"
+      },
+      "TailoredForMark": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "preview_only": {
+            "const": true,
+            "default": true,
+            "title": "Preview Only",
+            "type": "boolean"
+          },
+          "text": {
+            "default": "Tailored for Your Studio",
+            "maxLength": 120,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "TailoredForMark",
+        "type": "object"
+      },
       "TokenPairResponse": {
         "properties": {
           "access_token": {
@@ -1795,6 +2696,87 @@
           "expires_in_seconds"
         ],
         "title": "TokenPairResponse",
+        "type": "object"
+      },
+      "TtsRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "default": "gu",
+            "enum": [
+              "gu",
+              "hi",
+              "mr",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "user_confirmed_narration": {
+            "default": false,
+            "title": "User Confirmed Narration",
+            "type": "boolean"
+          },
+          "voice_clone_requested": {
+            "default": false,
+            "title": "Voice Clone Requested",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TtsRequestBody",
+        "type": "object"
+      },
+      "TtsResponseBody": {
+        "properties": {
+          "audio_storage_key": {
+            "title": "Audio Storage Key",
+            "type": "string"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "audio_storage_key",
+          "duration_ms",
+          "provider"
+        ],
+        "title": "TtsResponseBody",
+        "type": "object"
+      },
+      "TypedInstructionBody": {
+        "additionalProperties": false,
+        "properties": {
+          "instruction": {
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Instruction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instruction"
+        ],
+        "title": "TypedInstructionBody",
         "type": "object"
       },
       "UploadCompleteBody": {
@@ -2043,6 +3025,57 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VideoClipItem": {
+        "additionalProperties": false,
+        "properties": {
+          "crop_keyframes": {
+            "items": {
+              "$ref": "#/components/schemas/CropKeyframe"
+            },
+            "maxItems": 40,
+            "title": "Crop Keyframes",
+            "type": "array"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "in_ms": {
+            "maximum": 180000.0,
+            "minimum": 0.0,
+            "title": "In Ms",
+            "type": "integer"
+          },
+          "out_ms": {
+            "maximum": 180000.0,
+            "minimum": 1.0,
+            "title": "Out Ms",
+            "type": "integer"
+          },
+          "source_asset_id": {
+            "format": "uuid",
+            "title": "Source Asset Id",
+            "type": "string"
+          },
+          "speed": {
+            "default": 1.0,
+            "maximum": 4.0,
+            "minimum": 0.25,
+            "title": "Speed",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "source_asset_id",
+          "in_ms",
+          "out_ms"
+        ],
+        "title": "VideoClipItem",
         "type": "object"
       }
     }
@@ -3970,6 +5003,81 @@
         ]
       }
     },
+    "/jobs/{job_id}/retry-failed": {
+      "post": {
+        "operationId": "post_retry_failed_outputs_jobs__job_id__retry_failed_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetryFailedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "P1-21 partial retry: re-queue only failed render outputs, keeping done ones",
+        "tags": [
+          "render"
+        ]
+      }
+    },
     "/me": {
       "get": {
         "operationId": "get_me_me_get",
@@ -4122,6 +5230,797 @@
         "summary": "Update personal profile",
         "tags": [
           "onboarding"
+        ]
+      }
+    },
+    "/music-tracks": {
+      "get": {
+        "operationId": "list_music_tracks_music_tracks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MusicTrackItem"
+                  },
+                  "title": "Response List Music Tracks Music Tracks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List licensed background music tracks (only verified licence_id rows)",
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/music/policy-check": {
+      "post": {
+        "operationId": "post_music_policy_check_music_policy_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MusicPolicyCheckBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicPolicyCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Policy Shield check warning when uploaded music lacks a licence ID",
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/projects/{project_id}/analyze": {
+      "post": {
+        "operationId": "post_analyze_projects__project_id__analyze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyzeRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyzeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue Whisper transcription + dead-air/jump-cut/punch-in/hook analysis",
+        "tags": [
+          "editor"
+        ]
+      }
+    },
+    "/projects/{project_id}/captions.srt": {
+      "get": {
+        "operationId": "get_captions_srt_projects__project_id__captions_srt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export timed EDL captions as UTF-8 SubRip (.srt)",
+        "tags": [
+          "audio"
+        ]
+      }
+    },
+    "/projects/{project_id}/edl": {
+      "get": {
+        "operationId": "get_edl_projects__project_id__edl_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdlStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get project EDL JSON",
+        "tags": [
+          "editor"
+        ]
+      },
+      "put": {
+        "operationId": "put_edl_projects__project_id__edl_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdlUpdateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdlStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save non-destructive EDL JSON with optimistic locking (edl_version)",
+        "tags": [
+          "editor"
+        ]
+      }
+    },
+    "/projects/{project_id}/generate": {
+      "post": {
+        "operationId": "post_generate_projects__project_id__generate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create render job + per-option outputs (Policy Shield + atomic quota checked first)",
+        "tags": [
+          "render"
+        ]
+      }
+    },
+    "/projects/{project_id}/instructions/preview": {
+      "post": {
+        "operationId": "post_instruction_preview_projects__project_id__instructions_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TypedInstructionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstructionPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Convert typed edit instruction to a previewable suggestion (approve before apply)",
+        "tags": [
+          "editor"
+        ]
+      }
+    },
+    "/projects/{project_id}/suggestions": {
+      "get": {
+        "operationId": "get_suggestions_projects__project_id__suggestions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get analysis suggestions and P1-16 hook check result",
+        "tags": [
+          "editor"
+        ]
+      }
+    },
+    "/projects/{project_id}/suggestions/{suggestion_id}/apply": {
+      "post": {
+        "operationId": "post_apply_suggestion_projects__project_id__suggestions__suggestion_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdlStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply an approved suggestion onto the EDL without touching source media",
+        "tags": [
+          "editor"
+        ]
+      }
+    },
+    "/projects/{project_id}/voiceover/tts": {
+      "post": {
+        "operationId": "post_voiceover_tts_projects__project_id__voiceover_tts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TtsRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TtsResponseBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate standard AI narration (explicit opt-in; Zero-AI Face Lock blocks cloning)",
+        "tags": [
+          "audio"
         ]
       }
     },

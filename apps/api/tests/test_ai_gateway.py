@@ -1,4 +1,4 @@
-"""Step 6b AI Gateway & admin panel tests using fake providers and fakeredis (no SQLite)."""
+"""Step 6b AI Gateway & admin panel tests using fake providers and fakeredis."""
 from __future__ import annotations
 
 import json

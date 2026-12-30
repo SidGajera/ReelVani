@@ -2,7 +2,16 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, Integer, String
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    String,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.compat import JSONB_TYPE, TS_TYPE, UUID_TYPE
@@ -89,4 +98,21 @@ class ProjectAsset(TimestampMixin, Base):
         CheckConstraint("position >= 0", name="ck_project_assets_position"),
         Index("ix_project_assets_business_id", "business_id"),
         Index("ix_project_assets_project_pos", "project_id", "position"),
+    )
+
+
+class MusicTrack(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Non-tenant licensed background music library (licence_id required)."""
+
+    __tablename__ = "music_tracks"
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    mood: Mapped[str] = mapped_column(String(40), nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    bpm: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    licence_id: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
+    storage_key: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+    __table_args__ = (
+        CheckConstraint("duration_ms > 0", name="ck_music_tracks_duration"),
+        Index("ix_music_tracks_active_mood", "active", "mood"),
     )

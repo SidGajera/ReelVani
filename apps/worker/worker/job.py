@@ -23,7 +23,7 @@ ALLOWED_TRANSITIONS: dict[JobState, frozenset[JobState]] = {
     JobState.RUNNING: frozenset(
         {JobState.PARTIAL, JobState.DONE, JobState.FAILED, JobState.QUEUED, JobState.CANCELLED}
     ),
-    JobState.PARTIAL: frozenset({JobState.RUNNING, JobState.DONE, JobState.FAILED, JobState.CANCELLED}),
+    JobState.PARTIAL: frozenset({JobState.QUEUED, JobState.RUNNING, JobState.DONE, JobState.FAILED, JobState.CANCELLED}),
     JobState.DONE: frozenset(),
     JobState.FAILED: frozenset({JobState.QUEUED}),  # manual retry only
     JobState.CANCELLED: frozenset(),

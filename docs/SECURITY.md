@@ -19,6 +19,7 @@
 | `ai_routes` | Admin-controlled ordered AI provider routing | Read-only for AI Gateway; writable only by audited admin endpoints |
 | `ai_provider_settings` | Admin on/off flags per provider (keys in env `600`) | Read-only for AI Gateway; writable only by audited admin endpoints |
 | `prompt_templates` | Versioned AI prompt templates | Read-only for AI Gateway; writable only by audited admin endpoints |
+| `music_tracks` | Licensed background music catalog (`licence_id` required) | Read-only (`SELECT`) for app and worker |
 
 ### Cross-tenant jobs (rule t5: no `bypassrls` inside the app)
 - Outbox dispatcher runs as low-privilege role `reelvani_outbox` (`SELECT`/`UPDATE` on `outbox_events` only via narrow policy `outbox_events_dispatcher_rw` in `0004_outbox_dispatcher_policy.py`; `NOSUPERUSER NOBYPASSRLS`, no DDL).
