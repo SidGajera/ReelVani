@@ -58,6 +58,22 @@ Rules that make this true:
 
 The budgets are starting targets from standard practice, not measured on ReelVani yet. Load tests in Prompt 14 replace them with real numbers.
 
+## 2b. DECISION 2026-12-30 (v6): customer app is Flutter, backend first
+
+- Customer app: Flutter (Android first, iOS later). Replaces the Next.js PWA for customers. Next.js stays ONLY for the landing page (SEO, Flutter web is poor at it) and the admin panel (Prompt 17).
+- Build order: backend only until the gate below passes. No Flutter code before that. Prompts 4 and 11 build the API part only; their UI parts move to the Flutter phase.
+- Backend gate: all of Prompts 0 to 3, 5, 6, 6b, 7 to 10, 12, 13, 14, 15, 16 pass their verify gates, and a script (curl or pytest) can run the full flow with no UI: OTP sign in, create business, upload, generate, poll progress, download, quota hit, ticket create.
+- Mobile rules the backend must follow now:
+  1. Token auth for the app: short access token plus rotating refresh token, device id on every session, revoke per device. Cookies and CSRF apply to the admin web only.
+  2. OpenAPI is the contract. Generate the Dart client from it in CI so the app can never drift. API versioned under /v1, with a minimum supported app version endpoint and a forced-update response.
+  3. Uploads: resumable (S3 multipart with presigned parts or tus), safe to resume after the app is killed or the network drops.
+  4. Progress: polling every 3 s with backoff, plus push (FCM) when a render finishes. Store device push tokens in a table (add in Prompt 16 migration).
+  5. Idempotency key on every write the app can retry.
+  6. Account deletion must work from inside the app (Play and App Store both require it).
+  7. Billing: digital subscriptions bought inside a store app normally have to use Google Play Billing or Apple in-app purchase, not Razorpay. [Likely] Billing is off in the pilot, so just keep plans and subscriptions provider-neutral (provider, external_id, receipt fields) and re-check the store rules before turning billing on.
+  8. Small responses, ETags and pagination: the app is on mobile data.
+- Open Flutter decisions (later): state management (Riverpod suggested), local video processing on device vs server only, Android first vs both.
+
 ## 3. Prompt 0 to 15c
 
 How to use: run ONE prompt per Antigravity session, in order. After each, run the "Verify" commands. Do not start the next step until verify passes. Paste the Prompt 0 text into the repo as `AGENTS.md` first. If you already pasted an older Prompt 0, paste this one again (it replaces the old one).
@@ -506,6 +522,76 @@ Build backups that do not live on the VPS.
 
 Verify: delete the local database on the test machine, restore from the offsite bucket, verification script passes.
 
+### Prompt 16: Data model v2 (admin, subscription and ticket fields)
+
+The admin panel and the Help screens read fields the first schema did not have. Run this right after Prompt 2 and before any admin code. The reference schema is `claude/reelvani-phase1-data-model.md` in the Project (also `docs/schema/phase1-schema.sql` in the repo).
+
+```
+Read AGENTS.md and docs/schema/phase1-schema.sql. The SQL file is the target data model.
+
+1. Turn it into Alembic migrations in small steps: people (users, user_sessions, otp_challenges, admins), businesses, assets and content (assets, videos, video_jobs, exports, content_counters), plans and subscriptions (plans, subscriptions, subscription_events, invoices), tickets (ticket_sections, tickets, ticket_messages, ticket_attachments, ticket_events, canned_replies), AI gateway and policy (ai_providers, ai_task_routes, ai_calls partitioned by month, policy_rules), settings and audit (feature_flags, admin_audit_log).
+2. If a table already exists from Prompt 2, write an ALTER migration that adds the missing columns. Do not drop data. Keep the canonical names from Prompt 0.
+3. Roles: add reelvani_admin (separate DATABASE_URL_ADMIN and its own connection pool). It never shares a pool with reelvani_app. RLS settings: app.business_id for business tables, app.user_id for user tables.
+4. Revoke UPDATE and DELETE on admin_audit_log from every role.
+5. users.last_active_at: the API writes to Redis on each request, a worker flushes to PostgreSQL every 5 minutes. Never write it on every request.
+6. content_counters: workers add 1 in the same transaction that finishes the job. The admin profile reads counters, never counts videos or assets.
+7. Seed: plans (free, studio) with the limits from the Plans screen, ticket_sections (account, business, editing, export, ai, billing, policy, other), ai_providers and ai_task_routes (the 8 tasks), feature_flags (signups_open, ai_global, billing_on, maintenance_banner), 3 policy rules.
+8. Tests: RLS isolation for every new table, a user cannot read another user's tickets, customer endpoints never return is_internal messages, one live subscription per user, webhook event id is unique.
+```
+
+Verify: migrations run on an empty database and on the Prompt 2 database; the RLS tests pass; EXPLAIN on the users list (sorted by last_active_at) and the tickets queue uses indexes.
+
+### Prompt 17: Admin panel and support tickets
+
+Design reference: the Admin panel section and the Help and tickets section of the Phase 1 design link (boards A1-00 to A1-12b, P1-25 to P1-25c, W1-25).
+
+```
+Build the admin panel as a separate Next.js app at admin.<domain> with its own FastAPI router prefix /admin-api and its own session cookie. Customers can never reach it.
+
+1. Auth: email and password, then a required 6-digit authenticator code. Five wrong tries lock the account for 15 minutes. Roles: super_admin, support (read-only, one shop at a time, access that expires), engineer (logs only, no customer data). Every request checks the role on the server.
+2. Screens, one per board: Overview, AI control (global switch, provider switches, task routing editor), AI usage and cost, Users and businesses (list with businesses column and last active date and time), User profile (businesses, content counts, subscription, tickets), Subscriptions, Tickets (sections, list, detail), Jobs and queue, Plans and quotas, Policy rules, Audit log, System health, Settings.
+3. Every write calls one helper that updates the row and inserts into admin_audit_log in the same transaction, with the admin id and a typed reason for risky actions (turn off AI, suspend, refund, plan change).
+4. AI keys are never stored in or shown by the panel. The panel shows key_last4 and a Test connection button that calls the gateway.
+5. Phone numbers are masked in lists. A support admin sees the full number only in the profile, and that view is logged.
+6. Customer side: Help and support (sections, raise a ticket, my tickets, reply). The form sends context (app version, device, last job id) and never media. Customers never receive internal notes.
+7. Ticket rules: new ticket sets first_reply_due_at from the section goal; an admin reply moves status to waiting_on_user; a customer reply moves it back to open; resolve asks for a 1 to 5 rating. Notify the customer by in-app badge and, if allowed, WhatsApp template.
+8. All lists are server-side paginated with indexes from the schema. No list loads more than 50 rows.
+9. Tests: role checks for every route, support access expiry, audit row written for every write, customer cannot see another customer's ticket, internal notes never leak.
+```
+
+Verify: sign in as each of the three roles and confirm what each can and cannot see; turn a provider off and see the audit row; raise a ticket as a customer, reply as admin, resolve, and confirm the customer thread hides the internal note.
+
+### Prompt 18: Production-readiness audit (run before the first real user, and again before billing)
+
+Source of truth: claude/reelvani-production-readiness-map.md (the checklist of 186 items, filtered). Do not implement all 186 items. P0 first. Add nothing that is not in the map.
+
+```
+You are a senior reviewer. Audit this repo against docs/PRODUCTION_READINESS.md (copy of the map). Do not rewrite working code. For each P0 and P1 row give: PASS, FAIL or NOT BUILT, the file or test that proves it, and the smallest fix. Then fix only FAIL items marked P0, one commit each.
+
+Check these specifically:
+1. Quota reservation is atomic: 20 parallel Generate calls from a Free user create at most the plan limit. Show the test.
+2. Deadlock and serialization failures are retried with backoff on counters and quota writes.
+3. Workers: SIGTERM finishes or requeues the job, systemd MemoryMax and CPUQuota set, ffmpeg thread cap, per-job timeout, temp files cleaned, runs as an unprivileged user.
+4. Backpressure: one active render per user, per-user queue cap, global queue cap, friendly queue position message.
+5. Admin login: Argon2id, 2-step, HttpOnly Secure SameSite=Strict cookie, CSRF token on every write, separate DATABASE_URL_ADMIN pool.
+6. Security headers: CSP, HSTS, X-Content-Type-Options, frame-ancestors, referrer policy. CORS allows only our origins.
+7. Sessions: refresh token rotation, revoke on suspend, revoke on account deletion.
+8. CI: pip-audit, npm audit, gitleaks, dependency updates, migration check, bundle budget (landing first load JS 200 KB gzipped).
+9. Request id travels API to queue to worker to AI call to logs, and is stored on tickets.
+10. Account deletion and data export work end to end, with a grace period. Audit and invoice rows are kept as the law requires.
+11. Post-deploy smoke script: sign in with a test number, upload a tiny clip, generate 5 seconds, download. Exit code fails the deploy.
+12. No mock or seed data is imported in production code (CI grep check).
+13. UI: every screen has loading (skeleton), empty, error and success states, buttons disable after first tap, editor autosaves and warns on unsaved changes, uploads resume after a dropped connection, search is debounced.
+14. Landing page: server-rendered, per-page title and description, Open Graph image, sitemap, robots, LCP 2.5 s or less on a mid-range phone on 4G. App pages are noindex.
+15. RLS: tests prove a user from business A cannot read business B in every table, including tickets and ai_calls.
+16. Backup restore drill done in staging with a stopwatch. Record RPO and RTO in docs/RUNBOOK.md.
+17. Targets table from the map is shown on the admin Health board with real numbers.
+
+Output: docs/AUDIT_<date>.md with the table, then a short list of what blocks launch. Add no new features.
+```
+
+Verify gate: zero FAIL on P0 rows, and the load test numbers match the targets table. Run again before turning billing on, with the payment rows (server-side verification by signed webhook, integer paise, duplicate refund guard, daily reconciliation, subscription expiry without data loss).
+
 ## 4. Verify gates before real users
 
 1. Tenant isolation tests green, including every RLS test from rule t4.
@@ -528,6 +614,9 @@ Verify: delete the local database on the test machine, restore from the offsite 
 - [x] 2026-12-30: SQLite removed from the plan entirely (rule in Prompt 0 STACK, removal task in Prompt 1b).
 - [x] 2026-12-30: DECISION: PostgreSQL + DBeaver (via SSH tunnel) on ONE Hostinger KVM VPS holding code, DB, workers and file storage for now. Prompt 15, Prompt 15c and storage note in Prompt 5.
 - [x] 2026-12-30 (v3): Reconciled this playbook with the setup guide and the RLS checklist. Canonical names now fixed in Prompt 0 (roles reelvani_owner, reelvani_app, reelvani_worker, dev_readonly; setting app.business_id; env vars DATABASE_URL, MIGRATION_DATABASE_URL, TEST_DATABASE_URL). The old name app.current_business_id is gone from every prompt. Added RLS rules t5 to t7 (cross-tenant jobs never use bypassrls, tables without business_id get explicit policies), Windows script dev_db.ps1 next to dev_db.sh, a hard gate after Prompt 1b, AI kill-switch and keys-in-env rules, and an AI-off verify gate. RE-PASTE Prompt 0 into AGENTS.md before Prompt 1b.
+- [x] 2026-12-30 (v4): Admin panel UI designed (A1-00 to A1-12b), customer Help screens (P1-25 to P1-25c, W1-25), full data model written (claude/reelvani-phase1-data-model.md). New Prompt 16 (data model v2) and Prompt 17 (admin panel and tickets).
+- [x] 2026-12-30 (v5): Production checklist (186 items) filtered into claude/reelvani-production-readiness-map.md. New Prompt 18 (audit). Availability target set to 99.5% on one VPS, capacity planned in renders per hour, not users. Missing P0 items added: Argon2id, CSRF, security headers, deadlock retry, atomic quota, backpressure, graceful shutdown, resource limits, account deletion, correlation ids, smoke test, dependency scanning, DPDP basics.
+- [x] 2026-12-30 (v6): DECISION customer app is Flutter, backend first (section 2b). Web stays only for landing page and admin panel.
 - [ ] Step 0 rules (AGENTS.md)
 - [ ] Step 1 monorepo and contracts
 - [ ] Step 1b switch scaffold from MySQL to PostgreSQL (gate: RLS checklist and setup guide sections 2 and 3)
@@ -545,8 +634,11 @@ Verify: delete the local database on the test machine, restore from the offsite 
 - [ ] Step 12 plans and quota
 - [ ] Step 13 security
 - [ ] Step 14 observability and load tests
+- [ ] Step 18 production-readiness audit (zero FAIL on P0 rows)
 - [ ] Step 15 deployment on Hostinger VPS
 - [ ] Step 15b export, backup and portability kit
 - [ ] Step 15c offsite backups and move-out plan
+- [ ] Step 16 data model v2 (admin, subscription and ticket fields)
+- [ ] Step 17 admin panel and support tickets
 
 Open decisions: which Hostinger plan (KVM 2 pilot vs KVM 4) and which term given the renewal price; domain name; offsite backup provider (R2 or B2); Garage vs MinIO for local S3; watermark-free export free or paid; Studio price; SMS provider (MSG91 vs Twilio); TTS provider; which AI provider is primary and which is fallback per task (decide with the Prompt 6b eval harness); whether Phase 1 mobile ships as PWA first (recommended) or native.

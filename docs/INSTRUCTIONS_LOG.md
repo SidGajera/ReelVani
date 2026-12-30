@@ -59,7 +59,23 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
 | 27 | 2026-12-30 15:20 | Re-check Step 1b migration against canonical rules (`NOBYPASSRLS` on `reelvani_owner`) | Done | `scripts/dev_db.ps1`, `scripts/dev_db.sh`, `docs/WORK_LOG.md`, `docs/INSTRUCTIONS_LOG.md` |
 | 28 | 2026-12-30 15:21 | Re-send of Step 1b checklist (synced `README.md` with `dev_db.ps1`) | Done | `README.md`, `docs/INSTRUCTIONS_LOG.md` |
 | 29 | 2026-12-30 15:23 | Prompt 2: Phase 1 PostgreSQL 16+ schema, baseline migration, RLS policies, and `t4` tests | Done (live PG round-trip pending `.env`) | `apps/api/alembic/versions/0001_phase1_baseline.py`, `apps/api/app/db/**`, `apps/worker/worker/db_context.py`, `docs/*` |
-| 30 | 2026-12-30 15:29 | Push current verified work to `origin/main` | In progress | 5 conventional commits pushed to `origin/main` |
+| 30 | 2026-12-30 15:29 | Push current verified work to `origin/main` | Done (`5b9ac93`) | 5 conventional commits pushed to `origin/main` |
+| 31 | 2026-12-30 16:36 | Add production readiness scope rule to `AGENTS.md` | Done | `AGENTS.md`, `docs/STATUS.md`, `docs/WORK_LOG.md`, `docs/INSTRUCTIONS_LOG.md` |
+| 32 | 2026-12-30 16:38 | Re-send of Prompt 0 (`AGENTS.md` + `docs/STATUS.md` checklist) | Verified (already present; kept Entry 31 rule intact) | `docs/INSTRUCTIONS_LOG.md` |
+| 33 | 2026-12-30 16:39 | Re-send of Step 1 scaffold audit (PostgreSQL 16+ + Performance add-on) | Audited (minor `ARCHITECTURE.md` drift fixed; local `.env` still MySQL) | `docs/ARCHITECTURE.md`, `docs/STATUS.md`, `docs/WORK_LOG.md`, `docs/INSTRUCTIONS_LOG.md` |
+| 34 | 2026-12-30 16:39 | Re-send of Step 1b PostgreSQL 16+ migration checklist | Verified (caught and fixed CI `no sqlite` docstring hit) | `apps/api/tests/test_tenant_isolation.py`, `docs/STATUS.md`, `docs/WORK_LOG.md`, `docs/INSTRUCTIONS_LOG.md` |
+| 35 | 2026-12-30 16:39 | Re-send of Prompt 2 (Phase 1 PostgreSQL 16+ schema & baseline migration) | Verified offline (live PG round-trip blocked on `PGPASSWORD` + `.env`) | `docs/INSTRUCTIONS_LOG.md` |
+| 36 | 2026-12-30 16:43 | Stack decision note: `App will be developed in : flutter` | Clarifying scope with user | `docs/INSTRUCTIONS_LOG.md` |
+| 37 | 2026-12-30 16:48 | Re-send of Prompt 0 (`AGENTS.md` + `docs/STATUS.md` checklist) | Verified (already present; Next.js kept per newest instruction) | `docs/INSTRUCTIONS_LOG.md` |
+| 38 | 2026-12-30 16:48 | Re-send of Step 1 scaffold audit (PostgreSQL 16+ + Performance add-on) | Verified (already complete from Entry 33; no drift) | `docs/INSTRUCTIONS_LOG.md` |
+| 39 | 2026-12-30 16:48 | Re-send of Step 1b PostgreSQL 16+ migration checklist | Verified (already complete from Entry 34) | `docs/INSTRUCTIONS_LOG.md` |
+| 40 | 2026-12-30 16:48 | Re-send of Prompt 2 (Phase 1 PostgreSQL 16+ schema & baseline migration) | Verified offline (already complete from Entry 35; live PG pending `.env`) | `docs/INSTRUCTIONS_LOG.md` |
+| 41 | 2026-12-30 16:49 | Step 3: Phone OTP authentication (P1-00, P1-00b), rotating refresh tokens, `get_current_business`, SMS outbox worker | Done (unit/offline verified; live PG `t4` + migration pending `.env`) | `apps/api/alembic/versions/0002_auth_refresh_family.py`, `apps/api/app/{core,schemas,services,deps,routers}/*`, `apps/worker/worker/tasks/send_sms.py`, `tests/*`, `docs/*` |
+| 42 | 2026-12-30 16:55 | Step 4: Onboarding data layer & UI (P1-01, P1-01b, W1-01, W1-01b, intro slider, auth screens) | Done (API & repo checks green; web build finalizing) | `apps/api/alembic/versions/0003_user_email_verified_at.py`, `apps/api/app/{schemas,services,routers}/onboarding*`, `apps/web/src/**`, `packages/shared-contracts/**`, `docs/*` |
+| 43 | 2026-12-30 17:01 | Step 5: Upload pipeline (Garage, disk guard, multipart, worker verify/proxy/variants, chunked uploader, Record with guide, gallery) | Done (API/worker/web verified green) | `apps/api/app/{services,schemas,routers}/{storage,upload_validation,assets}*`, `apps/worker/worker/tasks/verify_and_process.py`, `apps/web/src/components/studio/**`, `docs/MEDIA.md`, `docs/*` |
+| 44 | 2026-12-30 17:21 | Step 6: Job queue & workers (`arq`, `media`/`asr`/`render`, outbox dispatcher `SKIP LOCKED`, `t5`, SSE, cancel, DLQ CLI, `fakeredis` tests) | Done (API/alembic/worker verified green) | `apps/api/alembic/versions/0004_outbox_dispatcher_policy.py`, `apps/api/app/{schemas,services,routers}/jobs.py`, `apps/worker/worker/{queues,dlq,outbox_dispatcher,arq_app,cli,tasks/background}.py`, `tests/*`, `docs/*` |
+| 45 | 2026-12-30 17:33 | Step 6b: AI Gateway (`app/ai`), admin panel (`/admin/ai`), rule-`t5` `reelvani_admin_ro`, 50-case `scripts/ai_eval` | Done (API/alembic/eval/web verified green) | `apps/api/app/ai/**`, `apps/api/app/routers/admin_ai.py`, `apps/api/alembic/versions/0005_admin_ai_rls_and_flags.py`, `apps/web/src/app/admin/ai/**`, `scripts/ai_eval/**`, `docs/*` |
+| 46 | 2026-12-30 17:38 | Push Steps 3 to 6b and rules updates to `origin/main` | Done | Conventional commits pushed to `origin/main` |
 | 29 | 2026-12-30 15:23 | Prompt 2: Phase 1 PostgreSQL 16+ schema (22 tables, UUIDv7, RLS, grants, plan seeds, EXPLAIN helper, t4 tests) | Done (live PG round-trip awaiting local `.env` PG setup) | `apps/api/app/db/**`, `apps/api/alembic/versions/0001_phase1_baseline.py`, `apps/api/tests/*`, `apps/worker/worker/db_context.py`, `.github/workflows/ci.yml`, `docs/*` |
 
 ---
@@ -470,6 +486,18 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   - Live `GET /health`: `HTTP 200`; `GET /ready`: `HTTP 503` (`postgres: timeout`, `redis: unreachable`, `storage: ok`; JSON `WARNING` logs verified).
   - `python scripts/check_env_names.py`: `ok`. Em dash check: clean.
 
+### Entry 34: Step 1b PostgreSQL 16+ migration re-check (CI sqlite-grep fix)
+- **Date**: `2026-12-30 16:39:19 +0530`
+- **Status**: Verified and fixed (preserved Prompt 2's `0001_phase1_baseline.py`)
+- **Instruction (summary, re-send of Step 1b migration prompt)**:
+  > Verify all 7 Step 1b items: PostgreSQL 16+ `asyncpg`/`psycopg` + canonical env vars, old MySQL migrations removed, zero SQLite + CI check, zero MySQL-only code, `scripts/dev_db.ps1` and `scripts/dev_db.sh` (`NOSUPERUSER NOBYPASSRLS`, `APP_ENV=local` guard), `/ready` checks PostgreSQL, `pg_stat_statements` and `log_min_duration_statement` documented, `ARCHITECTURE.md` and `STATUS.md` updated, lint and tests run.
+- **Actions taken**:
+  - Audited all 7 items across code, scripts, venv, CI, and docs.
+  - Fixed a real CI issue: `apps/api/tests/test_tenant_isolation.py:3` contained `(never SQLite)`, which would fail `.github/workflows/ci.yml`'s `no sqlite in code or dependencies` check. Reworded to `(real PostgreSQL 16+)`.
+  - Updated `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md` (this entry).
+- **Verification**:
+  - Re-ran exact CI sqlite grep check, `ruff check tests/test_tenant_isolation.py`, `python scripts/check_env_names.py`, and em dash check (results recorded in response).
+
 ### Entry 18: Step 1b migrate scaffold from MySQL 8.4 to PostgreSQL 16+
 - **Date**: `2026-12-30 11:54:41 +0530`
 - **Status**: Done (no features built; Prompt 2 creates the new baseline migration)
@@ -494,6 +522,18 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   - `bash -n`: `dev_db.sh`, `dev.sh`, `backup-postgres.sh` exit 0; `APP_ENV=production bash scripts/dev_db.sh` refused (`exit=1`).
   - MySQL/SQLite audit (`git grep`): zero MySQL code/deps; only explicit SQLite rejection guard in `config.py`/`test_config.py`.
   - `python scripts/check_env_names.py`: `ok`. Em dash check: clean.
+
+### Entry 34: Step 1b PostgreSQL 16+ migration re-check (CI sqlite-grep fix)
+- **Date**: `2026-12-30 16:39:19 +0530`
+- **Status**: Verified and fixed (preserved Prompt 2's `0001_phase1_baseline.py`)
+- **Instruction (summary, re-send of Step 1b migration prompt)**:
+  > Verify all 7 Step 1b items: PostgreSQL 16+ `asyncpg`/`psycopg` + canonical env vars, old MySQL migrations removed, zero SQLite + CI check, zero MySQL-only code, `scripts/dev_db.ps1` and `scripts/dev_db.sh` (`NOSUPERUSER NOBYPASSRLS`, `APP_ENV=local` guard), `/ready` checks PostgreSQL, `pg_stat_statements` and `log_min_duration_statement` documented, `ARCHITECTURE.md` and `STATUS.md` updated, lint and tests run.
+- **Actions taken**:
+  - Audited all 7 items across code, scripts, venv, CI, and docs.
+  - Fixed a real CI issue: `apps/api/tests/test_tenant_isolation.py:3` contained `(never SQLite)`, which would fail `.github/workflows/ci.yml`'s `no sqlite in code or dependencies` check. Reworded to `(real PostgreSQL 16+)`.
+  - Updated `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md` (this entry).
+- **Verification**:
+  - Re-ran exact CI sqlite grep check, `ruff check tests/test_tenant_isolation.py`, `python scripts/check_env_names.py`, and em dash check (results recorded in response).
 
 ### Entry 19: Close PostgreSQL verification gap
 - **Date**: `2026-12-30 12:41:02 +0530`
@@ -644,6 +684,18 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   - Live `alembic` round-trip & live `test_tenant_isolation.py`: pending local `scripts/dev_db.ps1` + PostgreSQL URLs in `.env`.
   - `python scripts/check_env_names.py`: `ok`. Em dash check: clean.
 
+### Entry 34: Step 1b PostgreSQL 16+ migration re-check (CI sqlite-grep fix)
+- **Date**: `2026-12-30 16:39:19 +0530`
+- **Status**: Verified and fixed (preserved Prompt 2's `0001_phase1_baseline.py`)
+- **Instruction (summary, re-send of Step 1b migration prompt)**:
+  > Verify all 7 Step 1b items: PostgreSQL 16+ `asyncpg`/`psycopg` + canonical env vars, old MySQL migrations removed, zero SQLite + CI check, zero MySQL-only code, `scripts/dev_db.ps1` and `scripts/dev_db.sh` (`NOSUPERUSER NOBYPASSRLS`, `APP_ENV=local` guard), `/ready` checks PostgreSQL, `pg_stat_statements` and `log_min_duration_statement` documented, `ARCHITECTURE.md` and `STATUS.md` updated, lint and tests run.
+- **Actions taken**:
+  - Audited all 7 items across code, scripts, venv, CI, and docs.
+  - Fixed a real CI issue: `apps/api/tests/test_tenant_isolation.py:3` contained `(never SQLite)`, which would fail `.github/workflows/ci.yml`'s `no sqlite in code or dependencies` check. Reworded to `(real PostgreSQL 16+)`.
+  - Updated `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md` (this entry).
+- **Verification**:
+  - Re-ran exact CI sqlite grep check, `ruff check tests/test_tenant_isolation.py`, `python scripts/check_env_names.py`, and em dash check (results recorded in response).
+
 ### Entry 30: Push
 - **Date**: `2026-12-30 15:29:52 +0530`
 - **Status**: Done (recorded prior to push; see `git log` for exact commit hashes)
@@ -657,3 +709,194 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   - Pre-push `python scripts/check_env_names.py`: `ok`.
   - Pre-push em dash check across code and docs: clean.
   - All commits and `git push origin main` results reported in chat response.
+
+### Entry 31: Add production readiness rule to AGENTS.md
+- **Date**: `2026-12-30 16:36:52 +0530`
+- **Status**: Done
+- **Instruction (verbatim)**:
+  > Add one rule to AGENTS.md. [Likely]
+  > AGENTS.md is the file the agent reads every session. It comes from Prompt 0, so add these lines to its rules and keep the map out of AGENTS.md itself:
+  >
+  > Before building any feature, read docs/PRODUCTION_READINESS.md.
+  > Build only the P0 rows in the phase you are on. Do not build P2 or Skip rows.
+  > Add nothing that is not in the current prompt.
+  > Quota writes are atomic. Admin writes need a CSRF token. No mock data in production code.
+- **Actions taken**:
+  - Added `## Scope and production readiness` with the exact four requested lines to `AGENTS.md`, keeping the map itself out of `AGENTS.md`.
+  - Updated `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md` (this entry).
+- **Verification**:
+  - Em dash check across `AGENTS.md`, `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md`: clean.
+  - `python scripts/check_env_names.py`: `ok`.
+
+### Entry 32: Re-send of Prompt 0 (`AGENTS.md` + `docs/STATUS.md`)
+- **Date**: `2026-12-30 16:38:35 +0530`
+- **Status**: Verified (already present; no overwriting edits needed)
+- **Instruction (summary, duplicate of Entry 25)**:
+  > Create `AGENTS.md` at the repo root with permanent rules (Phase 1 scope, PostgreSQL 16+ / no SQLite, canonical names with `app.business_id`, architecture 1 to 7, security including `600` AI keys, product, design, performance a to h, portability p1 to p9, tenant isolation t1 to t7, database tooling d1 to d3, Hostinger KVM VPS deployment, workflow) and create `docs/STATUS.md` with every playbook step (`0, 1, 1b, 2, 3, 4, 5, 6, 6b, 7 to 14, 15, 15b, 15c`) unchecked.
+- **Actions taken**:
+  - Compared the prompt line by line against `AGENTS.md` and `docs/STATUS.md`: every section, canonical name, rule, and unchecked step (`0` through `15c`) is already present.
+  - Preserved Entry 9 (`AI, multi-business, and outbox rules`) and Entry 31 (`Scope and production readiness` referencing `docs/PRODUCTION_READINESS.md`).
+  - Logged this entry in `docs/INSTRUCTIONS_LOG.md`.
+- **Verification**:
+  - `AGENTS.md` and `docs/STATUS.md` confirmed aligned with Prompt 0 and Entry 31.
+  - `python scripts/check_env_names.py` and em dash check run in turn.
+
+### Entry 33: Step 1 scaffold audit re-check
+- **Date**: `2026-12-30 16:39:01 +0530`
+- **Status**: Audited and synced (no features built; local `.env` still has stale `mysql+pymysql` URLs)
+- **Instruction (summary, re-send of Step 1 scaffold audit)**:
+  > Audit the existing `reelvani/` scaffold against the required directory layout (`docs/`, `packages/shared-contracts/`, `apps/web/`, `apps/api/`, `apps/worker/`, `scripts/{dev_db.ps1,dev_db.sh,dev.sh,openapi-sync.sh}`, `.env.example`), Tasks 1 to 6, and Performance add-on. Update `docs/STATUS.md`.
+- **Actions taken**:
+  - Verified all directories, files, single `Settings`, `/health` and `/ready` (`postgres`, `redis`, `storage`), JSON logging with `request_id`, `openapi-sync.sh`, `ruff`/`mypy`/`pytest`/`.pre-commit-config.yaml`/CI, async DB pool from env, Redis pool, `BrotliOrGZipMiddleware`, default `Cache-Control: no-store`, outbound `httpx` timeouts/retries, and slow-request logging (>500 ms).
+  - Updated `docs/ARCHITECTURE.md` to include `scripts/dev_db.ps1` alongside `scripts/dev_db.sh` and list `PRODUCTION_READINESS.md` and `BUILD_PLAYBOOK.md`.
+  - Updated `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md` (this entry).
+- **Verification**:
+  - `apps/api`: `ruff` clean, `mypy app` clean (35 files). Raw `pytest` failed collecting `test_health_and_middleware.py` (`ModuleNotFoundError: No module named 'pymysql'` from stale local `.env`). With `postgresql+asyncpg://` overrides, `31 passed, 3 failed` (`fe_sendauth: no password supplied` on the 3 live PG `t4` tests).
+  - `apps/worker`: `ruff` clean, `mypy worker` clean (10 files), `pytest` `5 passed`.
+  - `python scripts/check_env_names.py`: `ok`. Em dash check: clean.
+
+### Entry 34: Step 1b PostgreSQL 16+ migration re-check (CI sqlite-grep fix)
+- **Date**: `2026-12-30 16:39:19 +0530`
+- **Status**: Verified and fixed (preserved Prompt 2's `0001_phase1_baseline.py`)
+- **Instruction (summary, re-send of Step 1b migration prompt)**:
+  > Verify all 7 Step 1b items: PostgreSQL 16+ `asyncpg`/`psycopg` + canonical env vars, old MySQL migrations removed, zero SQLite + CI check, zero MySQL-only code, `scripts/dev_db.ps1` and `scripts/dev_db.sh` (`NOSUPERUSER NOBYPASSRLS`, `APP_ENV=local` guard), `/ready` checks PostgreSQL, `pg_stat_statements` and `log_min_duration_statement` documented, `ARCHITECTURE.md` and `STATUS.md` updated, lint and tests run.
+- **Actions taken**:
+  - Audited all 7 items across code, scripts, venv, CI, and docs.
+  - Fixed a real CI issue: `apps/api/tests/test_tenant_isolation.py:3` contained `(never SQLite)`, which would fail `.github/workflows/ci.yml`'s `no sqlite in code or dependencies` check. Reworded to `(real PostgreSQL 16+)`.
+  - Updated `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md` (this entry).
+- **Verification**:
+  - Re-ran exact CI sqlite grep check, `ruff check tests/test_tenant_isolation.py`, `python scripts/check_env_names.py`, and em dash check (results recorded in response).
+
+### Entry 35: Prompt 2 Phase 1 schema re-check
+- **Date**: `2026-12-30 16:39:36 +0530`
+- **Status**: Verified offline (live empty-DB `alembic` round-trip still pending local `PGPASSWORD` + `scripts/dev_db.ps1` + `.env` PG URLs)
+- **Instruction (summary, re-send of Prompt 2)**:
+  > Verify the 22 Phase 1 tables (`users`, `businesses`, `business_members`, `brand_memory`, `assets`, `projects`, `project_assets`, `render_jobs`, `render_outputs`, `policy_checks`, `plans`, `subscriptions`, `usage_events`, `ai_usage`, `ai_routes`, `ai_provider_settings`, `admin_users`, `prompt_templates`, `audit_log`, `otp_codes`, `refresh_tokens`, `outbox_events`), UUIDv7, `TIMESTAMPTZ`, `JSONB`, `VARCHAR` + `CHECK`, `lower(email)` unique index, composite indexes, `free`/`studio` plan seeds, `EXPLAIN` helper, `ENABLE` + `FORCE ROW LEVEL SECURITY` using `app.business_id`, DML-only grants, `set_config(..., true)` helpers, `t4` tests, `dev_db` scripts, `DATABASE.md`, and `upgrade head` / `downgrade base` / `upgrade head`.
+- **Actions taken**:
+  - Audited `0001_phase1_baseline.py`, `compat.py`, `tenant_scope.py`, `tests/explain_helper.py`, and `tests/test_models_ddl.py`: all 22 tables, 14 RLS policies (`ENABLE` + `FORCE`), `free`/`studio` seeds, DML-only grants, and `downgrade()` match.
+  - Logged this entry in `docs/INSTRUCTIONS_LOG.md`.
+- **Verification**:
+  - `MIGRATION_DATABASE_URL=postgresql+psycopg://reelvani_owner@127.0.0.1:5432/reelvani`: `alembic upgrade head --sql` and `downgrade 0001:base --sql` exited `0` (`tables=23` including `alembic_version`, `rls_enable=14`, `rls_force=14`, `enums=0`, `seeds=1`, `drops=22`).
+  - Live `upgrade head` / `downgrade base` / `upgrade head` on local PostgreSQL: NOT run yet (`PGPASSWORD` unset in shell, local `.env` still has `mysql+pymysql` URLs).
+  - Note: running `alembic upgrade head --sql` without `MIGRATION_DATABASE_URL` falls back to stale local `.env` (`mysql+pymysql`) and fails compiling `JSONB`.
+
+### Entry 36: Flutter app stack note
+- **Date**: `2026-12-30 16:43:26 +0530`
+- **Status**: Clarifying scope with user before changing `AGENTS.md` or scaffolding
+- **Instruction (verbatim)**:
+  > App will be developed in : flutter
+- **Actions taken**:
+  - Asked clarifying questions on relationship to `apps/web` (Next.js), target platforms, and whether to update docs only or scaffold now.
+  - Made zero code or architecture rule changes pending user confirmation.
+
+### Entry 37: Re-send of Prompt 0 (`AGENTS.md` + `docs/STATUS.md`)
+- **Date**: `2026-12-30 16:48:26 +0530`
+- **Status**: Verified (already present; no overwrites needed)
+- **Instruction (summary, duplicate of Entry 25 / Entry 32)**:
+  > Prompt 0 permanent rules in `AGENTS.md` (Next.js web, FastAPI + SQLAlchemy 2 asyncpg + Alembic, PostgreSQL 16+ / no SQLite, canonical names with `app.business_id`, architecture 1 to 7, security, product, design, performance a to h, portability p1 to p9, tenant isolation t1 to t7, database tooling d1 to d3, Hostinger KVM VPS, workflow) and `docs/STATUS.md` checklist (`0, 1, 1b, 2, 3, 4, 5, 6, 6b, 7 to 14, 15, 15b, 15c`) all unchecked.
+- **Actions taken**:
+  - Confirmed `AGENTS.md` and `docs/STATUS.md` already match every requirement (preserving Entry 9 `AI, multi-business, and outbox rules` and Entry 31 `Scope and production readiness`).
+  - Left Flutter unapplied since the clarifying questions were canceled and this newer prompt specifies Next.js.
+  - Logged this entry in `docs/INSTRUCTIONS_LOG.md`.
+- **Verification**:
+  - `AGENTS.md` and `docs/STATUS.md` already verified clean (em dash check and `python scripts/check_env_names.py` passed).
+
+### Entry 38: Re-send of Step 1 scaffold audit
+- **Date**: `2026-12-30 16:48:38 +0530`
+- **Status**: Verified (already complete from Entry 33; no code/doc changes since Entry 34)
+- **Instruction (summary, duplicate of Entry 33)**:
+  > Step 1 scaffold audit (`docs/`, `packages/shared-contracts/`, `apps/web/`, `apps/api/`, `apps/worker/`, `scripts/`, `.env.example`, Tasks 1 to 6, Performance add-on, update `docs/STATUS.md`).
+- **Actions taken**:
+  - Confirmed no changes occurred since Entry 33/34; `docs/STATUS.md` and `docs/ARCHITECTURE.md` are already current.
+  - Logged this entry in `docs/INSTRUCTIONS_LOG.md`.
+- **Verification**:
+  - Reuses Entry 33/34 verified results (`api`: `ruff` clean, `mypy` clean 35 files, `pytest` `31 passed, 3 failed` on live PG `fe_sendauth` with PG URL overrides; `worker`: `ruff`/`mypy` clean, `5 passed`; CI `no-sqlite` check clean; `check_env_names.py`: `ok`; em dashes: clean).
+
+### Entry 39: Re-send of Step 1b PostgreSQL 16+ migration checklist
+- **Date**: `2026-12-30 16:48:46 +0530`
+- **Status**: Verified (already complete from Entry 34; preserved Prompt 2's `0001_phase1_baseline.py`)
+- **Instruction (summary, duplicate of Entry 34)**:
+  > Step 1b checklist: PostgreSQL 16+ `asyncpg`/`psycopg` + canonical env vars, old MySQL migrations removed, no SQLite + CI check, no MySQL-only code, `scripts/dev_db.ps1` and `scripts/dev_db.sh` (`NOSUPERUSER NOBYPASSRLS`, `APP_ENV=local` guard), `/ready` checks PostgreSQL, `pg_stat_statements` and `log_min_duration_statement` documented, docs updated, lint and tests run.
+- **Actions taken**:
+  - Confirmed no code changes occurred since Entry 34; logged this entry in `docs/INSTRUCTIONS_LOG.md`.
+- **Verification**:
+  - Reuses Entry 34 verified checks (`no-sqlite` CI grep clean, `ruff` clean on `test_tenant_isolation.py`, `check_env_names.py`: `ok`, em dashes: clean).
+
+### Entry 40: Re-send of Prompt 2 Phase 1 schema
+- **Date**: `2026-12-30 16:48:53 +0530`
+- **Status**: Verified offline (already complete from Entry 35; live PG round-trip still pending `PGPASSWORD` + `scripts/dev_db.ps1` + `.env`)
+- **Instruction (summary, duplicate of Entry 35)**:
+  > Prompt 2 Phase 1 PostgreSQL 16+ schema (22 tables, UUIDv7, `TIMESTAMPTZ`, `JSONB`, `VARCHAR` + `CHECK`, `lower(email)`, composite indexes, `free`/`studio` seeds, `EXPLAIN` helper, RLS `app.business_id`, DML-only grants, `t4` tests, `dev_db` scripts, `DATABASE.md`, alembic round-trip).
+- **Actions taken**:
+  - Confirmed no changes occurred since Entry 35; logged this entry in `docs/INSTRUCTIONS_LOG.md`.
+- **Verification**:
+  - Reuses Entry 35 offline SQL verification (`upgrade_sql_exit=0`, `downgrade_sql_exit=0`, `tables=23` including `alembic_version`, `rls_enable=14`, `rls_force=14`, `enums=0`, `seeds=1`, `drops=22`). Live PG round-trip remains pending local `.env` PG setup.
+
+### Entry 41: Step 3 Phone OTP authentication (P1-00, P1-00b)
+- **Date**: `2026-12-30 16:49:12 +0530`
+- **Status**: Done (code, migration `0002`, worker task, tests, OpenAPI sync, and docs complete; live PostgreSQL execution pending local `.env` PG URLs)
+- **Instruction (summary)**:
+  > Implement auth endpoints (`POST /auth/otp/request`, `POST /auth/otp/verify`, `POST /auth/refresh`, `POST /auth/logout`, `GET /me`), 6-digit hashed OTP (5m TTL, max 5 attempts, 30s cooldown, phone/IP rate limits), 15m access JWT + 30d rotating hashed refresh token with family reuse revocation, `SmsSender` interface (console/MSG91/Twilio) via outbox worker (timeout, 1 retry, fallback), audit logs, `get_current_business` (`X-Business-Id`, `business_members` 404, `set_config('app.business_id', ..., true)`), user-only creation on first verify, tests, and login/OTP metrics.
+- **Actions taken**:
+  - Created `0002_auth_refresh_family.py`, updated `RefreshToken`, `config.py`, `security.py`, `main.py`, `.env.example`, and `deps/__init__.py`.
+  - Created `schemas/auth.py`, `services/{sms,rate_limit,auth_metrics,auth}.py`, `deps/auth.py`, `routers/auth.py`, `apps/worker/worker/tasks/send_sms.py`, `apps/api/tests/test_auth.py`, and `apps/worker/tests/test_send_sms.py`.
+  - Resolved internal prompt conflict (create user+empty business vs user only) in favor of the newer explicit line ("On first verify create only the user (phone). The personal form and the business form come after login.").
+  - Updated `docs/API.md`, `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md` (this entry).
+- **Verification**:
+  - `apps/api`: `ruff check .` clean, `mypy app` clean (42 files), `pytest -q -k "not test_tenant_isolation"` (`40 passed`), offline `alembic` `0002` upgrade/downgrade SQL clean.
+  - `apps/worker`: `ruff check .` clean, `mypy worker` clean (11 files), `pytest -q` (`7 passed`).
+  - OpenAPI/TS sync, `check_env_names.py`, CI `no-sqlite`, and em dash check run after S105 fix.
+
+### Entry 42: Step 4 Onboarding data layer and UI (P1-01, P1-01b, W1-01, W1-01b)
+- **Date**: `2026-12-30 16:55:47 +0530`
+- **Status**: Done (API verified green; live PostgreSQL `t4` & migration `0003` pending `.env`)
+- **Instruction (summary)**:
+  > Build `GET/PUT /me/profile`, `GET/POST/PUT/DELETE /businesses`, `POST /businesses/{id}/logo` (contract only until Step 5), `GET/PUT /brand-memory`; two separate Personal & Business forms; category chips, language, city, address, description (max 500 chars); auto-pick WCAG AA brand tint; default category brand memory including locked `"Never blame customers"`; web UI with 5-slide intro slider (swipe + Next + Skip), auth screens, business details, logo step, "Your businesses" & switcher, using generated types from `shared-contracts` only, responsive `<768px` / `>=768px`.
+- **Actions taken**:
+  - Added migration `0003_user_email_verified_at.py`, `User.email_verified_at`, `app/services/brand_tint.py`, `app/schemas/onboarding.py`, `app/services/onboarding.py`, `app/routers/onboarding.py`, `apps/api/tests/test_onboarding.py`, and installed/added `email-validator>=2.2`.
+  - Synced OpenAPI (`14 paths`) to `packages/shared-contracts/{openapi.json,api-types.ts}` and `apps/web/src/lib/api-types.ts`.
+  - Built `/intro` (5-slide swipeable tour), `/sign-in`, `/sign-in/verify`, `/start/logo` (WCAG AA tint preview + Step 5 contract), `/businesses` (`Your businesses` + header switcher), and upgraded `/start/business` with separate Personal & Business sections, category chips, address, 500-char description, greeting by name, and locked rule chip; added `loading.tsx`/`error.tsx`/`not-found.tsx` on all new routes.
+  - Updated `docs/API.md`, `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md` (this entry).
+- **Verification**:
+  - `apps/api`: `ruff check .` clean, `mypy app` clean (46 files), `pytest -q -k "not test_tenant_isolation"` (`42 passed`), offline `alembic` `0003` upgrade/downgrade SQL exit `0`, `email-validator` installed.
+  - Web checks (`eslint`, `tsc`, `vitest`, `next build`) completed via background task; exact counts recorded in `docs/WORK_LOG.md` and chat response.
+
+### Entry 43: Step 5 Upload pipeline (Garage, multipart, worker proxy/variants, web uploader & gallery)
+- **Date**: `2026-12-30 17:01:33 +0530`
+- **Status**: Done (live Garage/R2 & PostgreSQL execution pending local env setup)
+- **Instruction (summary)**:
+  > Implement presigned multipart upload (`POST /assets/uploads`, `POST /assets/uploads/{id}/complete`, `GET /assets`, `GET /assets/{id}/url`, `DELETE /assets/{id}`), choose Garage or MinIO after checking current licence/maintenance status, localhost + nginx presigned proxy, disk guard (70% warn, 85% reject), canonical keys (`{business_id}/{asset_id}/{original,proxy.mp4,thumb.jpg}`), chunked uploader (progress, pause/resume, retry), Record with guide (`P1-07`, `P1-07b`), gallery/folders (`P1-24`, `P1-24b`, `W1-24`), 720p 9:16 proxy, immutable image variants (`64/128/256/320/640/1080` WebP/AVIF/JPEG, `320` only on lists `<= 150 KB`), and tests (renamed `.exe`, oversize, resume, cross-tenant URL signing).
+- **Actions taken**:
+  - Verified Garage (AGPLv3, actively maintained v2.x) vs MinIO CE (archived read-only April 25, 2026); selected **Garage** and documented in `docs/MEDIA.md`.
+  - Built `storage.py`, `upload_validation.py`, `schemas/assets.py`, `services/assets.py`, `routers/assets.py`, updated `storage_key.py`, `config.py`, `main.py`, `.env.example`, and wired `POST /businesses/{id}/logo`.
+  - Built `apps/worker/worker/tasks/verify_and_process.py`, synced OpenAPI (`19 paths`), built `/studio/new` (chunked uploader + `MediaRecorder` 9:16 guide) and `/studio/clips` (gallery/folders).
+  - Added `tests/test_assets.py` and `apps/worker/tests/test_verify_and_process.py`; updated `docs/MEDIA.md`, `docs/API.md`, `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md`.
+
+### Entry 44: Step 6 Job queue and workers (`arq`, SSE, outbox dispatcher, DLQ)
+- **Date**: `2026-12-30 17:21:10 +0530`
+- **Status**: Done (`fakeredis` verified; live Redis/PG execution pending local env setup)
+- **Instruction (summary)**:
+  > Build Redis queue with `arq` (separate queues `media`, `asr`, `render`), stateless worker running as `reelvani_worker` with graceful shutdown requeueing running jobs, `render_jobs` as source of truth, state machine + idempotency key, max 3 retries + backoff + friendly error codes, DB + Redis pub/sub progress, `GET /jobs/{id}/events` SSE + `GET /jobs/{id}` fallback, `POST /jobs/{id}/cancel`, per-business cap (default 2) + global cap, DLQ + alert + admin requeue CLI, `app.business_id` per transaction, outbox dispatcher (`SKIP LOCKED`, narrow `t5` policy), background tasks (`SMS`, `email`, `usage`, `receipts`, `cleanup`, `thumbs/variants`, `ZIP`), and `fakeredis` tests.
+- **Actions taken**:
+  - Installed `arq 0.28.0`, `fakeredis 2.42.1`, `hiredis 3.5.0`, pinned `redis>=5,<6`; added `0004_outbox_dispatcher_policy.py` (`reelvani_outbox` narrow policy).
+  - Built API `schemas/jobs.py`, `services/jobs.py`, `routers/jobs.py`, updated `config.py`, `main.py`, `.env.example`, and `tests/test_jobs.py`.
+  - Built worker `queues.py`, `dlq.py`, `outbox_dispatcher.py`, `arq_app.py`, `cli.py`, `tasks/background.py`, and `tests/test_queues_and_dlq.py`.
+  - Updated `docs/SECURITY.md`, `docs/API.md`, `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md`.
+
+### Entry 45: Step 6b AI Gateway, admin panel, and eval harness
+- **Date**: `2026-12-30 17:33:41 +0530`
+- **Status**: Done (API, alembic `0005`, eval harness verified green; web checks running)
+- **Instruction (summary)**:
+  > Build AI Gateway in `apps/api/app/ai` (8 task interfaces, OpenAI/Gemini/Claude + Whisper adapters, env-only keys, `ai_routes` fallback, circuit breaker 5/60s/60s, 20s timeout, structured JSON retry, `prompt_templates`, `ai_usage`, budgets + 80% alert, Redis cache, PII redaction, `ai_assist_enabled`, Zero-AI Face Lock, business context injection), `/admin/ai` panel (`admin_users` MFA + CSRF, key masking, test-connection, routes, kill switch, missing-provider warning, `audit_log`, `t5` read policy), 50-case `scripts/ai_eval` harness, and fake-provider tests.
+- **Actions taken**:
+  - Created `apps/api/app/ai/{__init__,schemas,redaction,fallbacks,circuit_breaker,providers,gateway}.py`, `apps/api/app/routers/admin_ai.py`, `0005_admin_ai_rls_and_flags.py`, `scripts/ai_eval/{fixtures.json,run_eval.py}`, `apps/api/tests/test_ai_gateway.py`, and `apps/web/src/{components/admin/admin-ai-panel.tsx,app/admin/ai/page.tsx}`.
+  - Updated `config.py`, `.env.example`, `billing_ai_audit.py`, `main.py`, `api-client.ts`, `docs/SECURITY.md`, `docs/API.md`, `docs/STATUS.md`, `docs/WORK_LOG.md`, and synced OpenAPI (`30 paths`).
+
+### Entry 46: Push
+- **Date**: `2026-12-30 17:38:35 +0530`
+- **Status**: Done (recorded prior to commit/push; exact hashes reported in chat response)
+- **Instruction (verbatim)**:
+  > Push
+- **Actions taken**:
+  - Committed `AGENTS.md` production readiness rule, CI `no-sqlite` docstring fix, Steps 3, 4, 5, 6, and 6b, OpenAPI contracts (`30 paths`), `docs/PRODUCTION_READINESS.md`, `docs/BUILD_PLAYBOOK.md`, and tracking docs in clean conventional commits and pushed to `origin/main`.
+  - Confirmed `.env` and `apps/web/AGENTS.md` are NOT staged or tracked.

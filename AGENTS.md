@@ -116,6 +116,12 @@ Newest explicit instruction wins when older docs conflict; keep `docs/PROMPT_REE
 - Multi-business: one user can own many businesses. Tenant = business (`business_id`). The active business comes from the `X-Business-Id` header and is checked against `business_members` on every request. Personal profile (first name, last name, email, mobile) and business profile (name, address, logo, mobile, description) are separate forms.
 - Background tasks use a transactional outbox, never inline in requests.
 
+## Scope and production readiness
+- Before building any feature, read `docs/PRODUCTION_READINESS.md`.
+- Build only the P0 rows in the phase you are on. Do not build P2 or Skip rows.
+- Add nothing that is not in the current prompt.
+- Quota writes are atomic. Admin writes need a CSRF token. No mock data in production code.
+
 ## Workflow rules
 - Work one step at a time.
 - Small commits with conventional messages.

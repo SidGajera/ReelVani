@@ -21,7 +21,9 @@
 | `prompt_templates` | Versioned AI prompt templates | Read-only for AI Gateway; writable only by audited admin endpoints |
 
 ### Cross-tenant jobs (rule t5: no `bypassrls` inside the app)
-- Outbox dispatcher, usage rollups, and the admin AI panel must use narrow per-table policies or a separate low-privilege audited role (never `bypassrls` on `reelvani_app` or `reelvani_worker`).
+- Outbox dispatcher runs as low-privilege role `reelvani_outbox` (`SELECT`/`UPDATE` on `outbox_events` only via narrow policy `outbox_events_dispatcher_rw` in `0004_outbox_dispatcher_policy.py`; `NOSUPERUSER NOBYPASSRLS`, no DDL).
+- Admin AI cost dashboard reads `ai_usage` as low-privilege role `reelvani_admin_ro` (`SELECT` only via narrow policy `ai_usage_admin_ro_select` in `0005_admin_ai_rls_and_flags.py`; `NOSUPERUSER NOBYPASSRLS`, no DDL).
+- Usage rollups must likewise use narrow per-table policies or separate low-privilege audited roles (never `bypassrls` on `reelvani_app` or `reelvani_worker`).
 
 ## Auth
 - [ ] Codes hashed, short expiry, single use, 5 attempts then lockout

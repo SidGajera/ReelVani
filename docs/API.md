@@ -48,6 +48,67 @@ Also aliased at `GET /api/v1/health/deep`. Checks PostgreSQL (`SELECT 1`), Redis
 ```
 - `503 Service Unavailable` when any dependency fails (`"status": "degraded"`).
 
+### `POST /auth/otp/request` (P1-00)
+Queues a 6-digit phone OTP via transactional outbox (`outbox_events.topic = "otp.sms.send"`). Never calls an SMS provider inline inside the request. Enforces per-phone and per-IP Redis rate limits and a 30-second resend cooldown. Always returns `Cache-Control: no-store`.
+- `202 Accepted`: `{ "status": "queued", "expires_in_seconds": 300, "resend_after_seconds": 30 }`
+- `429 Too Many Requests`: `otp_cooldown` or `rate_limited` (with `Retry-After` header)
+
+### `POST /auth/otp/verify` (P1-00b)
+Verifies the 6-digit OTP in constant time (max 5 attempts, 5-minute TTL). On first verify, creates only the `users` row (`phone_e164`). Personal profile and business profile forms come after login. Issues a 15-minute access JWT and a 30-day opaque rotating refresh token (stored HMAC-hashed with `family_id`).
+- `200 OK`: `{ "access_token": "...", "refresh_token": "...", "token_type": "bearer", "expires_in_seconds": 900, "is_new_user": true }`
+- `401 Unauthorized`: `otp_invalid` or `otp_expired`
+- `429 Too Many Requests`: `otp_locked`
+
+### `POST /auth/refresh`
+Rotates the refresh token within the same `family_id` and returns a new 15-minute access JWT. If a previously rotated/revoked refresh token is reused, the entire `family_id` is revoked immediately and an `auth.refresh.reuse_detected` audit log row is recorded.
+- `200 OK`: `TokenPairResponse` (`is_new_user: false`)
+- `401 Unauthorized`: `refresh_invalid`, `refresh_expired`, `refresh_token_reused`, or `account_inactive`
+
+### `POST /auth/logout`
+Revokes the supplied refresh token and writes an `auth.logout` audit log row.
+- `200 OK`: `{ "status": "logged_out" }`
+
+### `GET /me`
+Requires `Authorization: Bearer <access_jwt>`. Returns personal profile fields and accessible businesses (`business_members`).
+- `200 OK`: `MeResponse`
+- `401 Unauthorized`: `not_authenticated`, `token_expired`, `token_invalid`, or `account_inactive`
+
+### Active business header (`X-Business-Id`)
+All business-scoped endpoints use the `get_current_business` dependency, which validates `X-Business-Id` against `business_members` for the signed-in user (`400` if missing, `404` if invalid or not a member) and runs `set_config('app.business_id', :id, true)` for the request transaction so PostgreSQL RLS enforces the second lock.
+
+### Step 4 onboarding endpoints (`apps/api/app/routers/onboarding.py`)
+- `GET /me/profile`: returns personal profile (`first_name`, `last_name`, `email`, `email_verified`, pre-filled `phone_e164` with `phone_verified: true`, `language`).
+- `PUT /me/profile`: updates personal fields only; changing `email` checks case-insensitive uniqueness (`409` on conflict), clears `email_verified_at`, and queues `outbox_events` (`topic="auth.email.verify"`).
+- `GET /businesses`: lists active businesses for the user (`business_members`, capped at 50).
+- `POST /businesses`: creates business + `owner` membership, checks WCAG AA contrast on `brand_tint_hex` if given, and seeds category default `brand_memory` rows (`tone`, `caption_style`, and locked `"Never blame customers"`).
+- `PUT /businesses/{business_id}`: updates business details (owner/member check, `404` if not a member).
+- `DELETE /businesses/{business_id}`: soft-deletes (archives) the business (`204`).
+- `POST /businesses/{business_id}/logo`: wired to Step 5 presigned PUT URL generation (checks membership, disk guard, saves WCAG AA `brand_tint_hex`, creates `assets` row in `uploading`).
+- `GET /brand-memory` & `PUT /brand-memory`: active-business scoped via `get_current_business` (`X-Business-Id`).
+
+### Step 5 media upload and gallery endpoints (`apps/api/app/routers/assets.py`)
+All scoped by `get_current_business` (`X-Business-Id` + PostgreSQL RLS). Video bytes never pass through the API.
+- `POST /assets/uploads` (`201`): enforces disk guard (warn 70%, reject 85%), validates declared MIME/size/duration (max 500 MB, max 3 min for `source_video`; jpg/png/webp for images), creates `assets` row in `uploading`, returns S3 multipart `upload_id` and presigned part URLs (`<= 15 min`).
+- `POST /assets/uploads/{asset_id}/complete` (`200`): completes multipart upload and queues `outbox_events` (`topic="asset.verify_and_process"`) for worker magic-byte check, `ffprobe`, proxy transcode (720p 9:16), thumbnail, waveform, and immutable image variants (`64/128/256/320/640/1080` WebP/AVIF/JPEG).
+- `GET /assets` (`200`): paginated (max 50), optional `kind` filter; returns `width`, `height`, `blur_placeholder`, and **only the `320` variant** (`<= 150 KB` budget).
+- `GET /assets/{asset_id}/url` (`200`): signed GET URL (`<= 900 s`, `404` if cross-tenant).
+- `DELETE /assets/{asset_id}` (`204`): soft delete (`deleted_at`).
+
+### Step 6 job queue, SSE progress, and cancel endpoints (`apps/api/app/routers/jobs.py`)
+All scoped by `get_current_business` (`X-Business-Id` + PostgreSQL RLS). `render_jobs` is the source of truth; Redis (`arq` queues `media`, `asr`, `render`) only carries work.
+- `POST /jobs` (`202` created, `200` duplicate idempotency key): double tap never creates two jobs; checks per-business concurrency cap (default `2`) and returns `queue_position` when capped. Writes `outbox_events` (`queue.{queue}.job`) in the same DB transaction.
+- `GET /jobs/{job_id}` (`200`): polling fallback returning `state`, `progress_pct`, `stage`, `attempt`, `error_code`, and `friendly_message`.
+- `GET /jobs/{job_id}/events` (`text/event-stream`): Server-Sent Events streaming Redis pub/sub updates until terminal state (`done`, `failed`, `cancelled`).
+- `POST /jobs/{job_id}/cancel` (`200`): sets `job:{id}:cancel` flag in Redis so the worker stops between stages while keeping completed files (`kept_existing_outputs: true`).
+
+### Step 6b Admin AI Gateway endpoints (`apps/api/app/routers/admin_ai.py`)
+Separate `admin_users` role (MFA required) + CSRF token required on every state-changing write. API keys stay ONLY in server env (`chmod 600`); endpoints return ONLY `key_set` and `key_last4`. Every change writes an `audit_log` row.
+- `GET /admin/ai/providers` & `PUT /admin/ai/providers/{provider}`: enable/disable `openai`, `gemini`, or `claude` immediately with no deploy.
+- `POST /admin/ai/providers/{provider}/test`: connection probe using server env key.
+- `GET /admin/ai/routes` & `PUT /admin/ai/routes/{task}`: ordered provider list per task + `"rule-based fallback will be used"` warning when zero enabled providers exist.
+- `PUT /admin/ai/kill-switch`: global AI kill switch forcing rule-based fallbacks.
+- `GET /admin/ai/dashboard`: cost/cap alert at 80 percent, missing-provider warnings, provider statuses, and routes. Reads `ai_usage` via rule-`t5` `reelvani_admin_ro` role.
+
 ## OpenAPI contract sync
 Export the FastAPI schema and regenerate TypeScript types for `apps/web`:
 ```bash

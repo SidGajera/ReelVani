@@ -23,7 +23,7 @@ flowchart LR
 - `apps/worker/`: Stateless job runner (`worker/{job.py,logging.py,runner.py}`, `worker/tasks/{transcribe,analyze,render,thumbnail}.py`, `tests/`)
 - `packages/shared-contracts/`: JSON Schemas (`job`, `captions`, `error`) + exported `openapi.json` + generated `api-types.ts`
 - `scripts/`: `dev_db.ps1`, `dev_db.sh`, `dev.sh`, `openapi-sync.sh`, `export_openapi.py`, `check_env_names.py`, `verify_media.py`, `backup-postgres.sh`
-- `docs/`: `STATUS.md`, `ARCHITECTURE.md`, `API.md`, `DATABASE.md`, `MEDIA.md`, `SECURITY.md`, `DESIGN.md`, `HANDOFF.md`, `WORK_LOG.md`, `INSTRUCTIONS_LOG.md`
+- `docs/`: `STATUS.md`, `ARCHITECTURE.md`, `API.md`, `DATABASE.md`, `MEDIA.md`, `SECURITY.md`, `DESIGN.md`, `PRODUCTION_READINESS.md`, `BUILD_PLAYBOOK.md`, `HANDOFF.md`, `WORK_LOG.md`, `INSTRUCTIONS_LOG.md`
 
 ## Core architecture principles
 1. **Media never passes through the API**: Uploads and downloads use presigned URLs expiring in 15 minutes maximum. Local disk is scratch only; durable files live in S3-compatible object storage (Hostinger VPS first, Cloudflare R2 later).
@@ -81,7 +81,7 @@ flowchart LR
 
 ## Portability, AI Gateway, multi-business, and Phase 1 VPS target
 - **Portability (p1 to p9)**: portable SQL via SQLAlchemy 2 (only native `UUID`, `TIMESTAMPTZ`, `JSONB`, RLS policies, and `CREATE INDEX CONCURRENTLY` isolated in migrations or `db_compat`); UTF8, UTC `TIMESTAMPTZ`, unique index on `lower(email)`; app-generated UUIDv7 IDs; `VARCHAR` + `CHECK` instead of Postgres `ENUM`; metadata/storage keys only in PostgreSQL; backup, tested restore, per-business export, and storage migration scripts; no secrets or provider URLs in rows.
-- **Database tooling (d1 to d3)**: `scripts/dev_db.sh` creates DB, owner role, non-owner app role, and local-only `dev_readonly` (`APP_ENV=local` guard); staging/prod GUI access only via SSH tunnel with audited RLS-bound read-only role; 12-month archive job for `usage_events`, `ai_usage`, and `audit_log`.
+- **Database tooling (d1 to d3)**: `scripts/dev_db.ps1` (Windows) and `scripts/dev_db.sh` (Linux and VPS) create `reelvani` and `reelvani_test`, roles (`reelvani_owner`, `reelvani_app`, `reelvani_worker`), and local-only `dev_readonly` (`APP_ENV=local` guard); staging/prod GUI access only via SSH tunnel with audited RLS-bound read-only role; 12-month archive job for `usage_events`, `ai_usage`, and `audit_log`.
 - **AI Gateway**: all AI calls go through `apps/api/app/ai` (tasks, provider adapters, ordered routing, fallback, circuit breaker, schema-validated JSON output, caching, per-business budgets, `ai_usage` log). Admin-only provider toggles (OpenAI, Gemini, Claude); customers toggle only per-business AI suggestions on/off; redacted transcript text only.
 - **Multi-business**: one user can own many businesses (`tenant = business`). Active business from `X-Business-Id`, verified against `business_members` on every request; personal and business profiles are separate forms.
 - **Deployment target (phase one)**: single Hostinger KVM VPS running Ubuntu LTS, `systemd` services with resource limits, `nginx` TLS reverse proxy, PostgreSQL and Redis on `localhost` only, only ports `22`, `80`, and `443` open.

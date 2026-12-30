@@ -1,5 +1,90 @@
 # WORK LOG (newest first, never delete entries)
 
+## 2026-12-30: Entry 45 (Step 6b) AI Gateway, admin panel, and 50-case eval harness
+- Built `apps/api/app/ai/`: `schemas.py` (all 8 tasks: `transcribe`, `clean_captions`, `translate`, `hook_suggest`, `claim_check`, `edit_instruction_to_ops`, `caption_style_suggest`, `tts`), `redaction.py` (phone/email redaction, no media bytes to LLMs, Zero-AI Face Lock), `fallbacks.py` (deterministic rule-based fallbacks), `circuit_breaker.py` (5 failures in 60 s -> open, retry after 60 s), `providers.py` (`OpenAIAdapter`, `GeminiAdapter`, `ClaudeAdapter`, `WhisperAsrAdapter`, `mask_api_key`), and `gateway.py` (kill switch, `ai_assist_enabled`, Redis cache, budgets + 80% cap alert, ordered fallback, JSON schema validation + 1 retry with error, `ai_usage` logging).
+- Added live-safe rule-`t5` migration `0005_admin_ai_rls_and_flags.py` (`prompt_version` on `ai_usage` + narrow `reelvani_admin_ro` SELECT policy, no `BYPASSRLS`). Updated `config.py`, `.env.example`, `billing_ai_audit.py`, `main.py`, `docs/SECURITY.md`, and `docs/API.md`.
+- Built `/admin/ai` API (`apps/api/app/routers/admin_ai.py`: MFA-gated `admin_users`, CSRF token required on writes, `key_set` + `key_last4` only, test-connection, route ordering, kill switch, missing-provider warnings, `audit_log` on every write) and web panel (`apps/web/src/app/admin/ai` + `src/components/admin/admin-ai-panel.tsx` using generated `api-types.ts`).
+- Built `scripts/ai_eval/` (`fixtures.json`: 50 `gu`/`hi`/`mr`/`en` cases; `run_eval.py`: `rule_fallback` baseline 100.0% accuracy, 0 micro-USD, 0.039 ms avg).
+- Added `apps/api/tests/test_ai_gateway.py` (zero SQLite, fake providers + `fakeredis`).
+- Verified:
+  - `apps/api`: `ruff check .` (`All checks passed!`), `mypy app` (`Success: no issues found in 62 source files`), `pytest -q -k "not test_tenant_isolation"` (`54 passed, 3 deselected, 1 warning in 3.96s`).
+  - `alembic`: offline PostgreSQL `0005` upgrade (`ai_usage_admin_ro_select`, `prompt_version`) and downgrade `0005:0004` exited `0`.
+  - OpenAPI sync: `packages/shared-contracts/openapi.json` (`30 paths`), `api-types.ts`, and `apps/web/src/lib/api-types.ts` regenerated (`199.5ms`).
+  - `apps/web`: `npm run lint` (clean after fixing `useEffect` in `admin-ai-panel.tsx`), `npm run typecheck` (0 errors), `npm run test` (`3 passed, 10 tests passed in 1.41s`), `npm run build` (`13/13` static routes including `/admin/ai`).
+  - Repo checks: `check_env_names.py` (`ok`), CI `no-sqlite` (clean), `fetch(` outside `api-client.ts` (clean), em dash check (clean).
+  - Not run live yet: real LLM provider API calls (keys not configured), live PostgreSQL `0001`-`0005` & `t4` tests, live Redis.
+
+## 2026-12-30: Entry 44 (Step 6) Job queue and workers (`arq`, outbox dispatcher, SSE, cancel, DLQ CLI)
+- Selected **`arq`** (async-native Redis queue, lighter than Celery for FastAPI/SQLAlchemy async) with separate `media`, `asr`, and `render` queues. Installed `arq 0.28.0`, `fakeredis 2.42.1`, `hiredis 3.5.0`, pinned `redis>=5,<6` in `apps/api/requirements.txt`.
+- Added live-safe rule-`t5` migration `apps/api/alembic/versions/0004_outbox_dispatcher_policy.py` (narrow policy `outbox_events_dispatcher_rw` for low-privilege `reelvani_outbox`, NO `BYPASSRLS`). Documented in `docs/SECURITY.md`.
+- Built API `schemas/jobs.py`, `services/jobs.py`, `routers/jobs.py` (`POST /jobs` idempotent + per-business cap queue position, `GET /jobs/{id}` poll fallback, `GET /jobs/{id}/events` SSE via Redis pub/sub, `POST /jobs/{id}/cancel` flag keeping completed files), updated `config.py`, `main.py`, `.env.example`, and synced OpenAPI (`23 paths`).
+- Built worker `queues.py` (`media`/`asr`/`render`, graceful shutdown requeue helper), `dlq.py` (DLQ + retry counters + alert when count > 0), `outbox_dispatcher.py` (`FOR UPDATE SKIP LOCKED`), `arq_app.py`, `cli.py` (`dlq-list`, `dlq-requeue`), and `tasks/background.py` (`email.verify`, `usage.record`, `receipt.send`, `storage.cleanup`, `export.zip_build`).
+- Fixed async test ordering in `tests/test_jobs.py` (`httpx.AsyncClient` + background publisher after SSE subscribe) and import order in `apps/worker/tests/test_queues_and_dlq.py`.
+- Verified:
+  - `apps/api`: `ruff check .` (`All checks passed!`), `mypy app` (`Success: no issues found in 54 source files`), `pytest -q -k "not test_tenant_isolation"` (`48 passed, 3 deselected, 1 warning in 3.62s`).
+  - `alembic`: offline PostgreSQL `0004` upgrade (`outbox_events_dispatcher_rw`) and downgrade `0004:0003` exited `0`.
+  - `apps/worker`: `ruff check .` (clean after import sort), `mypy worker` (`Success: no issues found in 18 source files`), `pytest -q` (`13 passed in 0.71s`).
+  - Repo checks: `check_env_names.py` (`ok`), CI `no-sqlite` (clean), source-only em dash check (clean).
+  - Not run live yet: real Redis + `arq` worker runtime + live PostgreSQL `0001`-`0004` & `t4` tests (pending local `.env` PG/Redis setup).
+
+## 2026-12-30: Entry 43 (Step 5) Upload pipeline, Garage decision, proxy/variants, and gallery UI
+- Checked current licence/maintenance status via web search: **Garage** (AGPLv3, actively maintained v2.x, NLnet-funded) selected over MinIO CE (`minio/minio` permanently archived read-only April 25, 2026). Documented in `docs/MEDIA.md`.
+- Backend (`apps/api/`): `app/services/storage.py` (S3-compatible client, 70% warn / 85% reject disk guard, `<= 900 s` signed TTL), `app/services/upload_validation.py` (500 MB, 3 min, magic bytes rejecting renamed `.exe`), `app/schemas/assets.py`, `app/services/assets.py`, `app/routers/assets.py` (`POST /assets/uploads`, `POST /assets/uploads/{id}/complete`, `GET /assets`, `GET /assets/{id}/url`, `DELETE /assets/{id}`), wired `POST /businesses/{id}/logo`, kept `storage_key.py` lowercase-only check intact while supporting `{business_id}/{asset_id}/{name}`.
+- Worker (`apps/worker/`): `worker/tasks/verify_and_process.py` (magic bytes, `ffprobe`/FFmpeg arg lists only, `-map_metadata -1`, 720p 9:16 low-bitrate proxy, thumbnail, waveform, immutable `64/128/256/320/640/1080` WebP/AVIF/JPEG variants).
+- Web (`apps/web/`): OpenAPI (`19 paths`) + TS types regenerated; built `/studio/new` (`P1-07` chunked uploader with progress, pause/resume, retry + `P1-07b` `MediaRecorder` 9:16 safe-zone guide) and `/studio/clips` (`P1-24`/`P1-24b`/`W1-24` gallery/folders using lazy-loaded `320` variant thumbnails, width/height, blur placeholders).
+- Verified:
+  - `apps/api`: `ruff check .` (`All checks passed!`), `mypy app` (`Success: no issues found in 51 source files`), `pytest -q -k "not test_tenant_isolation"` (`45 passed, 3 deselected, 1 warning in 3.51s`).
+  - `apps/worker`: `ruff check .` (`All checks passed!`), `mypy worker` (`Success: no issues found in 12 source files`), `pytest -q` (`9 passed in 0.08s`).
+  - `apps/web`: `npm run lint` (0 errors after moving missing-business check inside async `load()`), `npm run typecheck` (0 errors), `npm run test` (`3 passed, 10 tests passed in 612ms`), `npm run build` (`12/12` static routes including `/studio/new` and `/studio/clips`).
+  - Repo checks: `check_env_names.py` (`ok`), CI `no-sqlite` (clean), `fetch(` outside `api-client.ts` (clean), em dash check (clean).
+  - Not run live yet: Garage/R2 S3 server + `ffmpeg`/`ffprobe` runtime execution + live PostgreSQL `0001`-`0003` & `t4` tests (pending local `.env` PG/S3 setup).
+
+## 2026-12-30: Entry 42 (Step 4) Onboarding data layer and UI (P1-01, P1-01b, W1-01, W1-01b)
+- Added live-safe migration `apps/api/alembic/versions/0003_user_email_verified_at.py` + `User.email_verified_at` and added/installed `email-validator>=2.2`.
+- Built `app/services/brand_tint.py` (WCAG AA contrast-checked dominant tint picker + category default brand memory seeding including locked `"Never blame customers"`), `app/schemas/onboarding.py`, `app/services/onboarding.py`, `app/routers/onboarding.py` (`GET/PUT /me/profile`, `GET/POST/PUT/DELETE /businesses`, `POST /businesses/{id}/logo` contract-only returning `501 upload_pipeline_not_wired`, `GET/PUT /brand-memory`), and `apps/api/tests/test_onboarding.py`.
+- Synced OpenAPI (`14 paths`) to `packages/shared-contracts/{openapi.json,api-types.ts}` and `apps/web/src/lib/api-types.ts`.
+- Built `/intro` (5-slide swipeable tour + Next + Skip), `/sign-in` (P1-00), `/sign-in/verify` (P1-00b), `/businesses` (`Your businesses` + switcher), `/start/logo` (P1-01b WCAG AA tint preview + Step 5 contract), and upgraded `/start/business` (`P1-01`/`W1-01` with separate Personal and Business sections, category chips, address, 500-char description, greeting by name, locked rule chip), with `loading.tsx`/`error.tsx`/`not-found.tsx` on all new routes and generated types only from `src/lib/api-types.ts`.
+- Verified:
+  - `apps/api`: `ruff check .` (`All checks passed!`), `mypy app` (`Success: no issues found in 46 source files`), `pytest -q -k "not test_tenant_isolation"` (`42 passed, 3 deselected, 1 warning in 3.23s`).
+  - `alembic`: offline PostgreSQL `0003` upgrade (`ALTER TABLE users ADD COLUMN email_verified_at TIMESTAMP WITH TIME ZONE`) and downgrade `0003:0002` exited `0`.
+  - `apps/web`: `npm run lint` (0 errors), `npm run typecheck` (0 errors), `npm run test` (`3 passed, 10 tests passed in 596ms`), `npm run build` (`10/10` static routes including `/intro`, `/sign-in`, `/sign-in/verify`, `/start/business`, `/start/logo`, `/businesses`).
+  - Repo checks: `check_env_names.py` (`ok`), `fetch(` outside `api-client.ts` (clean), CI `no-sqlite` (clean), em dash check across `apps/web/src`, `apps/api/app`, `apps/api/tests`, and `docs/API.md` (clean).
+  - Not run live yet: `alembic` `0001` to `0003` and 3 live PG `t4` tests remain pending local `PGPASSWORD` + `scripts/dev_db.ps1` + PostgreSQL URLs in `.env`. Also note: Playwright E2E and visual diff against the design artifact were not re-run in this turn.
+
+## 2026-12-30: Entry 41 (Step 3) Phone OTP authentication, rotating refresh tokens, and `get_current_business`
+- Added live-safe migration `apps/api/alembic/versions/0002_auth_refresh_family.py` (nullable `family_id`, backfill, `NOT NULL`, `ix_refresh_tokens_family_id`) and `RefreshToken.family_id`.
+- Extended `app/core/config.py` (OTP/JWT TTLs, SMS provider/fallback/timeout settings, rate limits), `.env.example` (names/placeholders only), `app/core/security.py` (`verify_code_constant_time`, `new_refresh_token`, `hash_token`, `typ=access` + `jti`), and `app/main.py` (`X-Business-Id` CORS header, auth router).
+- Added `app/services/sms.py` (`SmsSender`, `ConsoleSmsSender` refusing production, `Msg91SmsSender`, `TwilioSmsSender`, 1 retry + fallback), `app/services/rate_limit.py` (Redis hashed buckets), `app/services/auth_metrics.py` (`login_success_rate`, `otp_delivery_ms`), `app/schemas/auth.py`, `app/services/auth.py`, `app/deps/auth.py` (`get_current_user`, `get_current_business`), `app/routers/auth.py`, and `apps/worker/worker/tasks/send_sms.py`.
+- Resolved internal prompt conflict per newest explicit rule: first verify creates **only** the `users` row (`phone_e164`), no empty business.
+- Added `apps/api/tests/test_auth.py` (no SQLite: async fake session test double) and `apps/worker/tests/test_send_sms.py`. Updated `docs/API.md`, `docs/STATUS.md`, and `docs/INSTRUCTIONS_LOG.md` (Entry 41).
+- Verified:
+  - `apps/api`: `ruff check .` (`All checks passed!`), `mypy app` (`Success: no issues found in 42 source files`), `pytest -q -k "not test_tenant_isolation"` (`40 passed, 3 deselected, 1 warning in 4.21s`).
+  - `alembic`: offline PostgreSQL `upgrade head --sql` (adds nullable `family_id`, backfills, sets `NOT NULL`, creates `ix_refresh_tokens_family_id`) and `downgrade 0002:0001 --sql` exited `0`.
+  - `apps/worker`: `ruff check .` (`All checks passed!`), `mypy worker` (`Success: no issues found in 11 source files`), `pytest -q` (`7 passed in 0.05s`).
+  - OpenAPI sync: `openapi.json` (`9 paths`), `packages/shared-contracts/api-types.ts`, and `apps/web/src/lib/api-types.ts` regenerated (`180.1ms`).
+  - `python scripts/check_env_names.py`: `ok`; CI `no-sqlite` check: `clean`; em dash check: `clean`.
+  - Not run live yet: `alembic upgrade head` (`0002`) and 3 live PG `t4` tests in `test_tenant_isolation.py` remain pending local `PGPASSWORD` + `scripts/dev_db.ps1` + PostgreSQL URLs in `.env`.
+
+## 2026-12-30: Entry 34 Step 1b PostgreSQL migration re-check and CI sqlite-grep fix
+- Re-verified all 7 Step 1b items against `HEAD` and working tree (did NOT delete Prompt 2's `0001_phase1_baseline.py`).
+- Caught and fixed a real CI failure: `apps/api/tests/test_tenant_isolation.py:3` had `(never SQLite)` in its docstring, which tripped `.github/workflows/ci.yml`'s `no sqlite in code or dependencies` grep check. Reworded to `(real PostgreSQL 16+)`.
+- Verified: exact CI sqlite grep check (0 unexpected hits), installed venv drivers (`asyncpg 0.32.0`, `psycopg 3.3.11`, zero MySQL/SQLite packages), `ruff check` on `apps/api/tests/test_tenant_isolation.py`, `check_env_names.py` (`ok`), em dash check (clean).
+
+## 2026-12-30: Entry 33 Step 1 scaffold audit re-check
+- Re-audited repo structure, Tasks 1 to 6, and Performance add-on against the current working tree.
+- Fixed minor drift in `docs/ARCHITECTURE.md` (`scripts/dev_db.ps1` alongside `scripts/dev_db.sh`; added `PRODUCTION_READINESS.md` and `BUILD_PLAYBOOK.md` to docs list).
+- Verified:
+  - `apps/api`: `ruff check .` (`All checks passed!`), `mypy app` (`Success: no issues found in 35 source files`).
+  - `apps/api pytest -q` (raw local `.env`): ERROR collecting `tests/test_health_and_middleware.py` (`ModuleNotFoundError: No module named 'pymysql'` because gitignored `.env` still has `mysql+pymysql` schemes for `DATABASE_URL` and `TEST_DATABASE_URL`).
+  - `apps/api pytest -q` (with `postgresql+asyncpg://reelvani_app@127.0.0.1:5432/...` env overrides): `31 passed, 3 failed, 1 warning in 4.11s` (all 3 failures are live PG `t4` tests in `tests/test_tenant_isolation.py` returning `fe_sendauth: no password supplied` until `scripts/dev_db.ps1` populates local PG roles and `.env`).
+  - `apps/worker`: `ruff check .` (`All checks passed!`), `mypy worker` (`Success: no issues found in 10 source files`), `pytest -q` (`5 passed in 0.04s`).
+  - `docs/STATUS.md` remains unchecked pending live PostgreSQL verification.
+
+## 2026-12-30: Entry 31 add production readiness scope rule to `AGENTS.md`
+- Added `## Scope and production readiness` to `AGENTS.md` with the 4 requested rule lines referencing `docs/PRODUCTION_READINESS.md`, keeping the map itself out of `AGENTS.md`.
+- Updated `docs/STATUS.md`, `docs/INSTRUCTIONS_LOG.md` (Entry 31), and this entry.
+- Verified: em dash check and `python scripts/check_env_names.py` (results recorded below / in response).
+
 ## 2026-12-30: Entry 29 (Prompt 2) Phase 1 PostgreSQL 16+ schema and baseline migration
 - Created `apps/api/app/db/compat.py` (UUIDv7, native `UUID`, `TIMESTAMPTZ`, `JSONB`, `rls_policy_sql()` using `NULLIF(current_setting('app.business_id', true), '')::uuid`).
 - Wrote all 22 Phase 1 models in `apps/api/app/db/models/` (`base.py`, `user.py`, `business.py`, `media.py`, `jobs.py`, `billing_ai_audit.py`, `__init__.py`) and removed old pre-Prompt-2 model files. Updated `app/models/__init__.py` and `scripts/verify_media.py`.
