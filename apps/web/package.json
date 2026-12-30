@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "gen:api": "openapi-typescript $API_INTERNAL_URL/openapi.json -o src/lib/api-types.ts"
+    "gen:api": "openapi-typescript ../../packages/shared-contracts/openapi.json -o src/lib/api-types.ts"
   },
   "dependencies": {
     "next": "16.5.3",
@@ -20,12 +20,13 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@tailwindcss/postcss": "^4.3.5",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
+    "openapi-typescript": "^7.13.0",
     "tailwindcss": "^4.3.5",
     "typescript": "5.9.3",
     "vitest": "^5.1.2"
