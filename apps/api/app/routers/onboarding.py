@@ -1,0 +1,241 @@
+"""Step 4 onboarding endpoints: profile, businesses, logo contract, and brand memory."""
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, Request, Response
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.storage_key import build_asset_key
+from app.db.compat import new_uuid7
+from app.db.models.business import Business
+from app.db.models.media import Asset
+from app.db.models.user import User
+from app.db.session import get_async_db
+from app.deps.auth import BusinessContext, get_current_business, get_current_user
+from app.routers.assets import get_storage_client
+from app.schemas.onboarding import (
+    BrandMemoryItem,
+    BrandMemoryListResponse,
+    BrandMemoryPutBody,
+    BusinessCreateBody,
+    BusinessListResponse,
+    BusinessResponse,
+    BusinessUpdateBody,
+    LogoUploadContractBody,
+    LogoUploadContractResponse,
+    ProfileResponse,
+    ProfileUpdateBody,
+)
+from app.services.brand_tint import pick_wcag_aa_brand_tint
+from app.services.onboarding import (
+    archive_business,
+    create_business,
+    get_owned_business,
+    list_brand_memory,
+    list_businesses_for_user,
+    update_business,
+    update_profile,
+    upsert_brand_memory,
+)
+from app.services.storage import StorageClient, enforce_disk_guard
+
+router = APIRouter(tags=["onboarding"])
+
+
+def _to_profile(user: User) -> ProfileResponse:
+    return ProfileResponse(
+        id=user.id,
+        first_name=user.first_name,
+        last_name=user.last_name,
+        email=user.email,
+        email_verified=user.email_verified_at is not None,
+        phone_e164=user.phone_e164,
+        phone_verified=True,
+        language=user.language,  # type: ignore[arg-type]
+    )
+
+
+def _to_business(b: Business, role: str) -> BusinessResponse:
+    return BusinessResponse(
+        id=b.id,
+        name=b.name,
+        role=role,
+        category=b.category,
+        language_default=b.language_default,  # type: ignore[arg-type]
+        address_line1=b.address_line1,
+        address_line2=b.address_line2,
+        city=b.city,
+        state=b.state,
+        pincode=b.pincode,
+        country=b.country,
+        phone_e164=b.phone_e164,
+        description=b.description,
+        logo_asset_id=b.logo_asset_id,
+        brand_tint_hex=b.brand_tint_hex,
+        ai_assist_enabled=b.ai_assist_enabled,
+        created_at=b.created_at,
+    )
+
+
+@router.get("/me/profile", response_model=ProfileResponse, summary="Get personal profile")
+async def get_my_profile(
+    user: User = Depends(get_current_user),  # noqa: B008
+) -> ProfileResponse:
+    return _to_profile(user)
+
+
+@router.put("/me/profile", response_model=ProfileResponse, summary="Update personal profile")
+async def put_my_profile(
+    body: ProfileUpdateBody,
+    request: Request,
+    user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+) -> ProfileResponse:
+    rid = getattr(request.state, "request_id", "-")
+    updated = await update_profile(db, user=user, body=body, request_id=rid)
+    return _to_profile(updated)
+
+
+@router.get("/businesses", response_model=BusinessListResponse, summary="List accessible businesses")
+async def get_businesses(
+    user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+) -> BusinessListResponse:
+    rows = await list_businesses_for_user(db, user_id=user.id)
+    return BusinessListResponse(items=[_to_business(b, role) for b, role in rows])
+
+
+@router.post(
+    "/businesses",
+    response_model=BusinessResponse,
+    status_code=201,
+    summary="Create a business and seed category default brand memory",
+)
+async def post_business(
+    body: BusinessCreateBody,
+    user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+) -> BusinessResponse:
+    business = await create_business(db, user=user, body=body)
+    return _to_business(business, "owner")
+
+
+@router.put(
+    "/businesses/{business_id}",
+    response_model=BusinessResponse,
+    summary="Update business details",
+)
+async def put_business(
+    business_id: uuid.UUID,
+    body: BusinessUpdateBody,
+    user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+) -> BusinessResponse:
+    business, role = await update_business(db, user_id=user.id, business_id=business_id, body=body)
+    return _to_business(business, role)
+
+
+@router.delete(
+    "/businesses/{business_id}",
+    status_code=204,
+    summary="Archive (soft-delete) a business",
+)
+async def delete_business(
+    business_id: uuid.UUID,
+    user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+) -> Response:
+    await archive_business(db, user_id=user.id, business_id=business_id)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/businesses/{business_id}/logo",
+    response_model=LogoUploadContractResponse,
+    summary="Create presigned logo upload URL and save WCAG AA brand tint",
+)
+async def post_business_logo_contract(
+    business_id: uuid.UUID,
+    body: LogoUploadContractBody,
+    user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    storage: StorageClient = Depends(get_storage_client),  # noqa: B008
+) -> LogoUploadContractResponse:
+    s = get_settings()
+    enforce_disk_guard(s)
+    business, _role = await get_owned_business(db, user_id=user.id, business_id=business_id)
+    asset_id = new_uuid7()
+    key = build_asset_key(business.id, asset_id, "original")
+    ttl = min(s.signed_url_ttl_seconds, 900)
+    upload_url = storage.presign_put_object(key, body.mime, ttl)
+    tint = pick_wcag_aa_brand_tint(body.dominant_hex or business.brand_tint_hex or "#059669")
+    business.brand_tint_hex = tint
+    business.logo_asset_id = asset_id
+    db.add(
+        Asset(
+            id=asset_id,
+            business_id=business.id,
+            kind="logo",
+            storage_key=key,
+            bytes=body.bytes,
+            mime=body.mime,
+            status="uploading",
+            sha256=body.sha256,
+        )
+    )
+    await db.commit()
+    return LogoUploadContractResponse(
+        asset_id=asset_id,
+        upload_url=upload_url,
+        expires_in_seconds=ttl,
+        brand_tint_hex=tint,
+    )
+
+
+@router.get(
+    "/brand-memory",
+    response_model=BrandMemoryListResponse,
+    summary="Get brand memory for the active business (X-Business-Id)",
+)
+async def get_brand_memory(
+    ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
+) -> BrandMemoryListResponse:
+    rows = await list_brand_memory(ctx.db, business_id=ctx.business_id)
+    return BrandMemoryListResponse(
+        business_id=ctx.business_id,
+        items=[
+            BrandMemoryItem(
+                key=r.key,
+                value_json=r.value_json,
+                locked=r.locked,
+                source=r.source,  # type: ignore[arg-type]
+            )
+            for r in rows
+        ],
+    )
+
+
+@router.put(
+    "/brand-memory",
+    response_model=BrandMemoryListResponse,
+    summary="Upsert brand memory entries for the active business (X-Business-Id)",
+)
+async def put_brand_memory(
+    body: BrandMemoryPutBody,
+    ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
+) -> BrandMemoryListResponse:
+    rows = await upsert_brand_memory(ctx.db, business_id=ctx.business_id, items=body.items)
+    return BrandMemoryListResponse(
+        business_id=ctx.business_id,
+        items=[
+            BrandMemoryItem(
+                key=r.key,
+                value_json=r.value_json,
+                locked=r.locked,
+                source=r.source,  # type: ignore[arg-type]
+            )
+            for r in rows
+        ],
+    )
