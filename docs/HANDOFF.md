@@ -1,8 +1,11 @@
 # HANDOFF: Reelvani session resume state
 
-Last updated: `2026-12-29 18:07 +0530`
+Last updated: `2026-12-30 11:48 +0530`
 Product: **Reelvani** by Gajera Innovations (Phase 1: business setup + short-form video editing SaaS)
-Git: branch `main`, HEAD `60bd214` (`chore: initial Phase 1 scaffold`). All work below is currently **uncommitted** in the working tree.
+Git: branch `main`, base HEAD `799b56e`. Uncommitted scaffold audit (Entry 7) + PostgreSQL 16+ rules pivot (Entry 16) are in the working tree.
+
+> [!IMPORTANT]
+> **MAJOR PIVOT (Entry 16)**: `AGENTS.md` switched from MySQL 8.4 to **PostgreSQL 16+ (`asyncpg`) with Row-Level Security (`business_id`)**, NO SQLite anywhere, Hostinger KVM VPS (Ubuntu LTS, systemd, nginx + TLS, localhost-only PG/Redis, ports 22/80/443), and `scripts/dev_db.sh` (`dev_readonly` local-only). Existing `apps/api/` code (`pymysql`/`aiomysql`/`0001_initial.py`, `tenant_id`, `ULID`, `ENUM`) still reflects the earlier MySQL scaffold and must be migrated when the user instructs Step 1b/2.
 
 ## 1. Resume reading order (every new session)
 1. `AGENTS.md` / `CLAUDE.md` (permanent rules; `AGENTS.md` holds the latest rules including Performance rules a to h)
@@ -40,9 +43,10 @@ Git: branch `main`, HEAD `60bd214` (`chore: initial Phase 1 scaffold`). All work
 | Web i18n | `apps/web/src/i18n/` | `gu`, `hi`, `mr`, `en` message files with key parity and zero em dashes (tested in `tests/i18n.test.ts`) |
 | Web lib | `apps/web/src/lib/` | `env.ts` (fixed for browser bundles), `urls.ts`, `routes.ts`, `api-client.ts` (includes typed unwired `saveBusinessDetails` stub), `error-map.ts`, `cn.ts`, `validation/business.ts` |
 | Web styles | `apps/web/src/styles/tokens.css` + `src/app/globals.css` | 85/10/5 tokens mapped into Tailwind `@theme inline`; fonts via `next/font/google`: Nunito, Plus Jakarta Sans, Noto Sans Gujarati, Noto Sans Devanagari |
-| API skeleton | `apps/api/` | FastAPI + SQLAlchemy 2 + Alembic (`0001_initial.py`), models (`tenant`, `user`, `brand`, `media_asset`, `job`, `audit`, `usage_events`), `TenantRepo`, health endpoint, core (`config.py`, `urls.py`, `storage_key.py`, `errors.py`, `security.py`). **No endpoints wired yet.** |
-| Workers | `segments/` | README specs only (`seg-captions`, `seg-editor`, `seg-voiceover` blocked by D1) |
-| Infra & scripts | `infra/`, `scripts/`, `.github/workflows/ci.yml` | `check_env_names.py`, `verify_media.py`, `dev.sh`, backup scripts, CI checks |
+| API skeleton | `apps/api/` | **Audited & upgraded (Entry 7)**: FastAPI + SQLAlchemy 2 (async + sync pools from env) + Alembic (`0001_initial.py`), single `Settings` (no hard-coded secrets), Redis pool, structured JSON logging (`request_id`), Brotli/GZip + timing (>500 ms slow warning) + `Cache-Control: no-store`, outbound `httpx` timeouts/retries, `GET /health` + `GET /ready` (MySQL/Redis/storage) + `/api/v1/health*` aliases, `app/{core,models,schemas,routers,services,deps}`. **No feature endpoints yet.** |
+| Workers | `apps/worker/` | **Scaffolded (Entry 7)**: stateless job framework (`job.py`, `logging.py`, `runner.py` with idempotency, retries, DLQ, 6 states) + task stubs (`transcribe`, `analyze`, `render`, `thumbnail`). `segments/` READMEs preserved. |
+| Contracts (frozen + OpenAPI) | `packages/shared-contracts/` | `job/captions/error.schema.json` + exported `openapi.json` (4 paths) + generated `api-types.ts` (synced to `apps/web/src/lib/api-types.ts` via `scripts/openapi-sync.sh`). |
+| Infra & scripts | `infra/`, `scripts/`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml` | `dev.sh`, `openapi-sync.sh`, `export_openapi.py`, `check_env_names.py`, `verify_media.py`, backup scripts, pre-commit hooks, CI running API + worker (`ruff`, `mypy`, `pytest`) + web (`lint`, `typecheck`, `test`) + repo checks. |
 | Tracking docs | `docs/` | `INSTRUCTIONS_LOG.md` (verbatim chronological log), `WORK_LOG.md` (newest-first results), `HANDOFF.md` (this resume snapshot) |
 
 ## 4. Key fixes & gotchas discovered in Step 1 (do not re-introduce)

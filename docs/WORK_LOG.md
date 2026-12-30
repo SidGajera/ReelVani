@@ -1,5 +1,141 @@
 # WORK LOG (newest first, never delete entries)
 
+## 2026-12-30: Entry 29 (Prompt 2) Phase 1 PostgreSQL 16+ schema and baseline migration
+- Created `apps/api/app/db/compat.py` (UUIDv7, native `UUID`, `TIMESTAMPTZ`, `JSONB`, `rls_policy_sql()` using `NULLIF(current_setting('app.business_id', true), '')::uuid`).
+- Wrote all 22 Phase 1 models in `apps/api/app/db/models/` (`base.py`, `user.py`, `business.py`, `media.py`, `jobs.py`, `billing_ai_audit.py`, `__init__.py`) and removed old pre-Prompt-2 model files. Updated `app/models/__init__.py` and `scripts/verify_media.py`.
+- Created `apps/api/alembic/versions/0001_phase1_baseline.py` with `upgrade()`/`downgrade()`, seeded plans (`free`, `studio`), `ENABLE` + `FORCE ROW LEVEL SECURITY` on 14 tenant tables, and least-privilege DML-only grants for `reelvani_app`/`reelvani_worker`.
+- Added async RLS context helpers (`set_business_context`, `clear_business_context`, `business_session`, `BusinessScopedRepo`) in `tenant_scope.py` and `apps/worker/worker/db_context.py`.
+- Added `tests/explain_helper.py`, upgraded `tests/test_models_ddl.py`, and implemented full rule-`t4` RLS isolation suite in `tests/test_tenant_isolation.py`.
+- Updated `.github/workflows/ci.yml`, `docs/SECURITY.md`, `docs/DATABASE.md`, `docs/STATUS.md`, and `docs/INSTRUCTIONS_LOG.md` (Entry 29).
+- Verified:
+  - `apps/api`: `ruff check .` (clean after import sort fix), `mypy app` (`Success: no issues found in 35 source files`), `pytest -q` (`31 passed, 3 skipped, 1 warning in 2.71s`; 3 skipped are live PostgreSQL `t4` tests in `test_tenant_isolation.py` waiting on local `.env` PostgreSQL setup).
+  - `apps/worker`: `ruff check .` (clean), `mypy worker` (`Success: no issues found in 10 source files`, strict), `pytest -q` (`5 passed in 0.04s`).
+  - `scripts/verify_media.py`: `ruff check` (clean after import sort/noqa cleanup).
+  - `apps/api/alembic/env.py`: added `run_migrations_offline()`; offline `alembic upgrade head --sql` and `downgrade 0001:base --sql` compiled all 22 tables, `free`/`studio` plan seeds, 14 `ENABLE` + `FORCE ROW LEVEL SECURITY` policies using `app.business_id`, zero `ENUM`/`CREATE TYPE`, and full `downgrade()` drops cleanly (`exit=0`).
+  - `python scripts/check_env_names.py`: `ok`. Em dash check across docs: clean.
+  - Not run live yet: `alembic upgrade head && downgrade base && upgrade head` against a real PostgreSQL DB (blocked because local `.env` still holds old MySQL URLs and `PGPASSWORD` is unset in this shell).
+
+## 2026-12-30: Entry 27 Step 1b re-check (explicit `NOBYPASSRLS` on `reelvani_owner`)
+- Verified all 7 Step 1b items were already complete in the working tree.
+- Added explicit `NOBYPASSRLS` to `reelvani_owner` creation in both `scripts/dev_db.ps1` and `scripts/dev_db.sh` (matching `reelvani_app` and `reelvani_worker`).
+- Logged Entry 27 in `docs/INSTRUCTIONS_LOG.md`.
+
+## 2026-12-30: Entry 26 scaffold audit fix (`MIGRATION_DATABASE_URL` & `WORKER_DATABASE_URL`)
+- Audited the scaffold against Entry 25 `AGENTS.md`. Found and fixed: `MIGRATION_DATABASE_URL` (`reelvani_owner`, Alembic only) and `WORKER_DATABASE_URL` (`reelvani_worker`) were missing from `Settings`, `.env.example`, and `alembic/env.py`.
+- Updated `apps/api/app/core/config.py` (added `migration_database_url`, `worker_database_url`, `migration_sync_database_url`, defaulted runtime URL user to `reelvani_app`), `apps/api/alembic/env.py` (uses `migration_sync_database_url`), `.env.example`, `apps/api/tests/test_health_and_middleware.py`, `docs/ARCHITECTURE.md`, `docs/STATUS.md`, and `docs/INSTRUCTIONS_LOG.md` (Entry 26).
+- Verified: `apps/api` (`ruff` clean, `mypy` clean 35 files, `pytest` 28 passed / 1 skipped), `apps/worker` (`ruff`, `mypy`, `pytest`), `scripts/openapi-sync.sh`, `check_env_names.py`, em-dash check.
+
+## 2026-12-30: Entry 25 canonical names and expanded RLS rules (`t1` to `t7`)
+- Updated `AGENTS.md` with canonical names (`app.business_id`, `MIGRATION_DATABASE_URL`, `reelvani_owner`, `reelvani_app`, `reelvani_worker`, `dev_readonly`, `scripts/dev_db.ps1`, `scripts/dev_db.sh`), AI provider key `600` rule, `Garage` in `p6`, and `t1` to `t7` RLS rules.
+- Replaced `app.current_business_id` with canonical **`app.business_id`** across `docs/DATABASE.md`, `docs/ARCHITECTURE.md`, `docs/STATUS.md`, `segments/README.md`, `apps/api/app/db/tenant_scope.py`, and `apps/api/tests/test_tenant_isolation.py`.
+- Kept all playbook steps (`0`, `1`, `1b`, `2` to `6`, `6b`, `7` to `14`, `15`, `15b`, `15c`) unchecked in `docs/STATUS.md`.
+- Logged Entry 25 in `docs/INSTRUCTIONS_LOG.md` (noting it supersedes Entry 24 on the RLS setting name).
+- Verified: `git grep app.current_business_id` (0 active hits), em dash check clean, `python scripts/check_env_names.py` (`ok`).
+
+## 2026-12-30: Entry 18 (Step 1b) migrated scaffold from MySQL 8.4 to PostgreSQL 16+
+- Removed `apps/api/alembic/versions/0001_initial.py` (kept `.gitkeep` for Prompt 2 clean baseline), removed `scripts/backup-mysql.sh` (replaced with `scripts/backup-postgres.sh`), uninstalled `pymysql` and `aiomysql` from `apps/api/.venv`.
+- Updated `alembic/env.py` (`sync_database_url`), `apps/api/app/db/models/*` (portable PostgreSQL 16+ types, `DateTime(timezone=True)`, `VARCHAR` + `CheckConstraint`, zero `ENUM`, zero MySQL imports), `tenant_scope.py`, `tests/test_models_ddl.py` (`postgresql.dialect()`), and `tests/test_tenant_isolation.py` (PostgreSQL only).
+- Added `scripts/dev_db.sh` (offline setup, `APP_ENV=local` guard refusing to create `dev_readonly` outside local), updated `scripts/dev.sh` (`pg_isready` + `redis-cli ping`), added `no sqlite in code or dependencies` check to `.github/workflows/ci.yml`.
+- Rewrote `docs/DATABASE.md` (roles, RLS, DBeaver/pgAdmin SSH tunnel guide, `pg_stat_statements`, `log_min_duration_statement`), updated `README.md`, `docs/SECURITY.md`, `segments/README.md`, `docs/STATUS.md`, and `docs/INSTRUCTIONS_LOG.md` (Entry 18).
+- Verified:
+  - `apps/api`: `ruff check .` (`All checks passed!`), `mypy app` (`Success: no issues found in 35 source files`), `pytest -q` (`28 passed, 1 skipped, 1 warning in 2.53s`; skipped = `test_tenant_isolation.py` waiting on real PostgreSQL 16+ `TEST_DATABASE_URL`).
+  - `apps/worker`: `ruff check .` (`All checks passed!`), `mypy worker` (`Success: no issues found in 9 source files`), `pytest -q` (`5 passed in 0.05s`).
+  - Shell syntax (`bash -n`): `dev_db.sh`, `dev.sh`, `backup-postgres.sh` all exit `0`.
+  - Guard test: `APP_ENV=production bash scripts/dev_db.sh` refused to run (`exit=1`).
+  - MySQL/SQLite code audit (`git grep`): zero MySQL code/driver references left in `apps/`, `scripts/`, `segments/`, `.github/`, `README.md`, `docs/SECURITY.md`; only the explicit anti-SQLite guard in `config.py` + `test_config.py`.
+  - `python scripts/check_env_names.py`: `ok`. Em dash check across edited docs: clean.
+
+## 2026-12-30: Entry 17 Step 1 scaffold audit aligned to PostgreSQL 16+ (`asyncpg`)
+- Installed `asyncpg` and `psycopg[binary]` in `apps/api/.venv`; replaced `pymysql`/`aiomysql` in `apps/api/requirements.txt`.
+- Updated `config.py` (PostgreSQL URLs, `sync_database_url`/`async_database_url`, `db_ssl_required`, SQLite rejection), `db/session.py` (`asyncpg` + `psycopg` pools from env), `routers/health.py` (`postgres`, `redis`, `storage` checks with redacted server-side JSON error logging), `.env.example`, `.github/workflows/ci.yml` (`postgres:16` service container), `docs/ARCHITECTURE.md`, `docs/API.md`, and `docs/STATUS.md` (exact titles for `1b`, `15`, `15c` from `docs/BUILD_PLAYBOOK.md`).
+- Updated `tests/test_config.py` and `tests/test_health_and_middleware.py` for PostgreSQL 16+.
+- Verified:
+  - `apps/api`: `ruff check .` (clean), `mypy app` (0 issues in 35 files), `pytest -q` (`28 passed, 1 failed` in 4.48s; `test_tenant_isolation.py` still picked up old MySQL `TEST_DATABASE_URL` from `.env` and failed with `1045`; Step 1b will migrate `.env`, models, and isolation test to PostgreSQL 16+ RLS).
+  - `apps/worker`: `ruff check .` (clean), `mypy worker` (0 issues in 9 files, strict), `pytest -q` (`5 passed in 0.05s`).
+  - `scripts/openapi-sync.sh`: exit 0 (`openapi.json` 4 paths, `api-types.ts` and `apps/web/src/lib/api-types.ts` generated in 53.5ms).
+  - Live `GET /health`: `HTTP 200` `{"status":"ok"}` (2.02 ms).
+  - Live `GET /ready` (with `DATABASE_URL=postgresql+asyncpg://reelvani@localhost:5432/reelvani`): `HTTP 503` `{"status":"degraded","env":"development","storage_driver":"local","checks":{"postgres":{"status":"error","detail":"timeout"},"redis":{"status":"error","detail":"unreachable"},"storage":{"status":"ok","detail":"ok"}}}` (3014.41 ms; JSON `WARNING` logs emitted for `postgres`, `redis`, and `slow request`).
+  - Repo checks: `python scripts/check_env_names.py` (`ok`), em dashes clean across docs and `AGENTS.md`/`CLAUDE.md`.
+
+## 2026-12-30: Entry 16 rules pivot to PostgreSQL 16+ (`asyncpg`), RLS, and Hostinger VPS
+- Updated root `AGENTS.md` to pivot stack from MySQL 8.4 to **PostgreSQL 16+ (`asyncpg`)** with NO SQLite anywhere, native `UUID` (UUIDv7), `TIMESTAMPTZ` UTC, `JSONB`, `VARCHAR` + `CHECK`, **Tenant Isolation Rules (`t1` to `t4`)**, **Database Tooling Rules (`d1` to `d3`)**, and **Hostinger KVM VPS** phase-one deployment rules. Preserved session-tracking, AI Gateway, multi-business, and outbox rules.
+- Updated `docs/STATUS.md` checklist to `0, 1, 1b, 2, 3, 4, 5, 6, 6b, 7..14, 15, 15b, 15c`, all unchecked (`1b` and `15c` flagged as TBD because absent from `docs/BUILD_PLAYBOOK.md`).
+- Updated `docs/HANDOFF.md` and logged Entry 16 in `docs/INSTRUCTIONS_LOG.md`.
+- Did NOT rewrite `apps/api/` from MySQL to PostgreSQL yet (flagged cleanly as the next step).
+- Verified: em dash check and `python scripts/check_env_names.py` (`ok`).
+
+## 2026-12-30: Entry 15 scaffold audit re-check + `ARCHITECTURE.md` synced with p1 to p9/AI/multi-business
+- Re-confirmed all Step 1 scaffold items from Entry 7 are already in place (single `Settings`, `/health` + `/ready`, JSON logging with `request_id`, OpenAPI sync, `apps/worker` skeleton, pytest/ruff/mypy/pre-commit/CI, Performance add-on).
+- Updated `docs/ARCHITECTURE.md` to add Portability rules (p1 to p9), AI Gateway, and multi-business (`X-Business-Id` + `business_members`) summaries from `AGENTS.md`.
+- Re-checked live endpoints and tenant isolation test:
+  - `GET /health`: `HTTP 200` `{"status":"ok"}` (2.16 ms).
+  - `GET /ready`: `HTTP 503` (`mysql`: `OperationalError 1045`, `redis`: `TimeoutError`, `storage`: `ok`; 2021.38 ms).
+  - `tests/test_tenant_isolation.py`: failed with `OperationalError 1045`.
+- Logged Entry 15 in `docs/INSTRUCTIONS_LOG.md`. Commit remains held until MySQL `1045` and Redis `6379` are resolved.
+
+## 2026-12-30: Added Portability rules (p1 to p9) to `AGENTS.md`
+- Added **Portability rules (p1 to p9)** to `AGENTS.md` while keeping all existing rules intact (including Performance a to h and Entry 9 AI/multi-business/outbox rules).
+- Kept `docs/STATUS.md` exact playbook titles (`1` to `15`, including `6b`) intact and unchecked, and flagged schema deltas for Step 2 (`0001_initial.py` currently uses `BIGINT UNSIGNED`, `ULID CHAR(26)`, and `ENUM`, whereas `p2`/`p3`/`p4` specify `utf8mb4_unicode_ci`, `UUIDv7 CHAR(36)`, and `VARCHAR` + `CHECK`).
+- Logged Entry 14 in `docs/INSTRUCTIONS_LOG.md`.
+- Verified: em dash check and `python scripts/check_env_names.py` (`ok`).
+- Commit: none yet (still held pending Step 1 MySQL `1045` + Redis `6379`).
+
+## 2026-12-30: Entry 13 redacted `/ready` logging + real tenant isolation test (commit held)
+- Added `_redact_error()` + server-side JSON `WARNING` logs (exception class + redacted message, no passwords) in `apps/api/app/routers/health.py` and `apps/api/app/services/storage_health.py`, keeping `/ready` HTTP body generic (`"unreachable"`).
+- Added `test_ready_logs_redacted_exception_details` to `apps/api/tests/test_health_and_middleware.py`.
+- Implemented real MySQL tenant isolation test in `apps/api/tests/test_tenant_isolation.py` (tenants A and B, Brand/MediaAsset/Job via `TenantRepo`).
+- Re-ran full verification:
+  - `apps/api`: `ruff check .` (clean), `mypy app` (0 issues in 35 files), `pytest -v` (`27 passed, 1 failed` in 3.29s; `test_tenant_isolation.py` failed with `OperationalError 1045 Access denied for user 'reelvani'@'localhost' (using password: YES)`).
+  - `apps/worker`: `ruff check .` (clean), `mypy worker` (0 issues in 9 files), `pytest -q` (`5 passed in 0.04s`).
+  - `GET /health`: `HTTP=200` `{"status":"ok"}`.
+  - `GET /ready`: `HTTP=503` `{"status":"degraded","env":"development","storage_driver":"local","checks":{"mysql":{"status":"error","detail":"unreachable"},"redis":{"status":"error","detail":"unreachable"},"storage":{"status":"ok","detail":"ok"}}}`.
+  - Server JSON logs confirmed `mysql` `OperationalError (1045)` and `redis` `TimeoutError: Timeout connecting to server`.
+  - `scripts/openapi-sync.sh`: exit 0 (`openapi.json`, `api-types.ts`, `apps/web/src/lib/api-types.ts`).
+  - `python scripts/check_env_names.py`: `ok`.
+  - Port check: `127.0.0.1:3306` True (`MySQL2610`), `127.0.0.1:6379` False (no Redis/Memurai/Valkey service).
+- **Did NOT commit** or tick Step 1 per instructions.
+
+## 2026-12-30: Entry 9 rules update and Step 1 verification (not committed yet)
+- Added AI Gateway, multi-business (`X-Business-Id` + `business_members`), and transactional outbox rules to `AGENTS.md` without changing existing lines.
+- Replaced `TBD` titles in `docs/STATUS.md` with the exact 16-item list (`1` to `15`, including `6b`).
+- Ran Step 1 verification:
+  - `apps/api` `ruff check .`: `All checks passed!` (exit 0)
+  - `apps/worker` `ruff check .`: `All checks passed!` (exit 0)
+  - `apps/api` `mypy app`: `Success: no issues found in 35 source files` (exit 0)
+  - `apps/worker` `mypy worker`: `Success: no issues found in 9 source files` (exit 0)
+  - `apps/api` `pytest -q`: `26 passed, 1 skipped, 1 warning in 2.71s` (exit 0; skipped = `test_tenant_isolation.py` requiring MySQL)
+  - `apps/worker` `pytest -q`: `5 passed in 0.05s` (exit 0)
+  - Live `GET /health`: `HTTP 200 OK` `{"status":"ok"}` (`x-response-time-ms: 2.53`, structured JSON access log with `request_id`)
+  - Live `GET /ready`: `HTTP 503 Service Unavailable` `{"status":"degraded","env":"development","storage_driver":"local","checks":{"mysql":{"status":"error","detail":"unreachable"},"redis":{"status":"error","detail":"unreachable"},"storage":{"status":"ok","detail":"ok"}}}` (`x-response-time-ms: 2021.87`, JSON `WARNING` `"slow request"` logged)
+  - Diagnostics: Windows service `MySQL2610` is running and TCP `127.0.0.1:3306` is open (DB/credentials not configured yet); TCP `127.0.0.1:6379` is closed (no Redis/Memurai service running).
+  - `scripts/openapi-sync.sh` (Git Bash): exit 0; generated `packages/shared-contracts/openapi.json` (4540 B), `packages/shared-contracts/api-types.ts` (5832 B), `apps/web/src/lib/api-types.ts` (5832 B).
+  - `python scripts/check_env_names.py`: `ok` (exit 0).
+  - `git status`: no `.env`, no `node_modules`, no `.venv` staged (untracked `docs/BUILD_PLAYBOOK.md` left untouched).
+- **Not committed** and Step 1 left unchecked because `GET /ready` returned HTTP 503 (`mysql` and `redis` unreachable).
+
+## 2026-12-30: Verified existing `AGENTS.md` and `docs/STATUS.md` (Entry 8 re-send)
+- Received the same `AGENTS.md` + `docs/STATUS.md` rules prompt as Entry 5.
+- Confirmed `AGENTS.md` (already committed at `799b56e`) contains all requested rules verbatim (including Performance rules a to h), and `docs/STATUS.md` already has Steps 1 to 15 all unchecked plus the `Performance` note and latest scaffold audit summary. Left both intact.
+- Logged Entry 8 in `docs/INSTRUCTIONS_LOG.md`.
+- Commit: none yet (base HEAD `799b56e` on `main`).
+
+## 2026-12-30: Scaffold audit, API/worker foundations, OpenAPI sync, and scale docs
+- Audited repo against requested structure and `AGENTS.md` without building any feature yet.
+- API (`apps/api/`): removed hard-coded secret defaults in single `Settings` class (`app/core/config.py`); added DB pool (`pool_size`, `max_overflow`, `pool_recycle`, `pool_pre_ping`, `pool_timeout`), Redis pool (`app/core/redis.py`), structured JSON logging with `request_id` (`app/core/logging.py`), outbound `httpx` timeout + retry factory (`app/core/http_client.py`), Brotli/GZip + timing (>500 ms slow warning) + default `Cache-Control: no-store` middleware (`app/core/middleware.py`), async SQLAlchemy engine alongside sync Alembic engine (`app/db/session.py`), storage readiness probe (`app/services/storage_health.py`), root `GET /health` + `GET /ready` (`app/routers/health.py`, `app/schemas/health.py`) with `/api/v1/health*` aliases, and `app/models`, `app/routers`, `app/deps` re-exports.
+- Worker (`apps/worker/`): created stateless job framework (`worker/job.py`, `worker/logging.py`, `worker/runner.py`), task stubs (`transcribe`, `analyze`, `render`, `thumbnail`), and tests (`tests/test_runner.py`).
+- Contracts & tooling: added `scripts/export_openapi.py` and `scripts/openapi-sync.sh`; exported `packages/shared-contracts/openapi.json` and generated `packages/shared-contracts/api-types.ts` + `apps/web/src/lib/api-types.ts`; added `.pre-commit-config.yaml`; expanded `.github/workflows/ci.yml` with API/worker `ruff` + `mypy` + `pytest` and web `lint` + `typecheck` + `test`.
+- Docs: rewrote `docs/ARCHITECTURE.md`, created `docs/API.md`, updated `docs/STATUS.md` (with `Performance` note), `docs/HANDOFF.md`, and `docs/INSTRUCTIONS_LOG.md` (Entry 7).
+- Dependencies added (rule 1.1): `aiomysql` (async MySQL driver for FastAPI event loop), `redis` (async Redis client/pool for queue & cache), `brotli` (Brotli HTTP compression), `pytest-asyncio` (async pytest support), and `openapi-typescript` devDep in `apps/web` (generated TS types from OpenAPI).
+- Verified:
+  - `scripts/export_openapi.py`: wrote `packages/shared-contracts/openapi.json` (4 paths)
+  - `openapi-typescript`: generated `packages/shared-contracts/api-types.ts` and `apps/web/src/lib/api-types.ts` (54.2ms, exit 0)
+  - `apps/api`: `ruff check .` (clean), `mypy app` (no issues in 35 source files), `pytest -q` (26 passed, 1 skipped requiring real MySQL, 3.38s)
+  - `apps/worker`: `ruff check .` (clean), `mypy worker` (`strict = true`, no issues in 9 source files), `pytest -q` (5 passed, 0.07s)
+  - `scripts/export_openapi.py`: `ruff check` (clean after import sort fix)
+  - `apps/web`: `npm run lint` (exit 0), `npm run typecheck` (exit 0), `npm run test` (3 test files passed, 10 passed, 1.10s)
+  - Repo checks: `python scripts/check_env_names.py` (`ok`), no hardcoded URLs, no direct `fetch(`, no em dashes in `apps/api/app`, `apps/web/src`, `apps/worker/worker`, `docs`, `AGENTS.md`, `CLAUDE.md`, `README.md`
+- Commit: none yet (base HEAD `799b56e` on `main`).
+
 ## 2026-12-29: Committed and pushed to `origin/main`
 - Added `test-results`, `playwright-report`, and `*.tsbuildinfo` to `.gitignore` so test/build artifacts are not committed.
 - Split working tree into 3 conventional commits: setup fixes (`fix(api)`), Step 1 web scaffold + P1-01 (`feat(web)`), and tracking/rules docs (`docs`).

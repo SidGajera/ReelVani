@@ -3,7 +3,7 @@
 Isolated offline workers. One task per folder. They never import code from `apps/api`.
 
 ## How a worker runs
-1. Connects to MySQL with its own least-privilege user (`reelvani_worker`): SELECT/UPDATE on `jobs`, SELECT/INSERT/UPDATE on `media_assets`, SELECT on `brands`. Nothing else.
+1. Connects to PostgreSQL with its own least-privilege role (`reelvani_worker`, `NOBYPASSRLS`) and sets `set_config('app.business_id', :id, true)` per job.
 2. Claims one job: `SELECT ... WHERE status='queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`, sets `running`, `locked_by`, `locked_at`.
 3. Validates `jobs.params` against `packages/shared-contracts/job.schema.json`. Invalid means `failed` with `error_code=invalid_job`.
 4. Reads input from `MEDIA_ROOT` (or S3), works in a temp folder, writes outputs with temp file then atomic rename.
