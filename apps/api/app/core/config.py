@@ -61,24 +61,77 @@ class Settings(BaseSettings):
     redis_max_connections: int = Field(default=50, ge=1, le=1000)
     redis_socket_timeout_seconds: float = Field(default=2.0, gt=0.1, le=30.0)
 
+    # Job queue caps and retries (Step 6: arq with media / asr / render queues)
+    worker_max_jobs_per_business: int = Field(default=2, ge=1, le=20)
+    worker_global_max_running_jobs: int = Field(default=20, ge=1, le=500)
+    job_max_attempts: int = Field(default=3, ge=1, le=10)
+    queue_media_name: str = "media"
+    queue_asr_name: str = "asr"
+    queue_render_name: str = "render"
+
     # Outbound HTTP and timing budgets
     http_timeout_seconds: float = Field(default=10.0, gt=0.5, le=120.0)
     slow_request_threshold_ms: int = Field(default=500, ge=50, le=60000)
 
-    # Storage adapter (local in dev, s3/R2 in staging and production)
+    # Storage adapter (local in dev, s3/Garage on VPS, Cloudflare R2 later via env only)
     storage_driver: Literal["local", "s3"] = "local"
     media_root: str = "../../media-storage"
     s3_bucket: str = ""
     s3_endpoint_url: str = ""
+    s3_region: str = "garage"
+    s3_access_key_id: str = Field(default="", validation_alias=AliasChoices("s3_access_key_id", "AWS_ACCESS_KEY_ID"))
+    s3_secret_access_key: str = Field(default="", validation_alias=AliasChoices("s3_secret_access_key", "AWS_SECRET_ACCESS_KEY"))
+    signed_url_ttl_seconds: int = Field(default=900, ge=60, le=900)  # max 15 minutes
+    disk_warn_pct: float = Field(default=70.0, ge=10.0, le=95.0)
+    disk_reject_pct: float = Field(default=85.0, ge=20.0, le=99.0)
 
     # Secrets (env only, never hard-coded)
     jwt_secret: str = Field(default="")
     csrf_secret: str = Field(default="")
     cookie_domain: str = ""
 
-    # Upload limits
-    max_upload_bytes: int = 200 * 1024 * 1024
-    max_clip_seconds: int = 90
+    # Phone OTP, JWT, and refresh token settings (Step 3)
+    access_token_minutes: int = Field(default=15, ge=5, le=60)
+    refresh_token_days: int = Field(default=30, ge=1, le=90)
+    otp_ttl_seconds: int = Field(default=300, ge=60, le=600)
+    otp_max_attempts: int = Field(default=5, ge=3, le=10)
+    otp_resend_cooldown_seconds: int = Field(default=30, ge=10, le=300)
+    otp_phone_limit_per_hour: int = Field(default=5, ge=1, le=50)
+    otp_ip_limit_per_hour: int = Field(default=20, ge=1, le=200)
+
+    # SMS providers (selected by env, executed only in worker via outbox)
+    sms_provider: Literal["console", "msg91", "twilio"] = "console"
+    sms_fallback_provider: Literal["", "console", "msg91", "twilio"] = ""
+    sms_timeout_seconds: float = Field(default=5.0, gt=0.5, le=30.0)
+    msg91_auth_key: str = ""
+    msg91_template_id: str = ""
+    msg91_sender_id: str = ""
+    msg91_api_url: str = "https://control.msg91.com/api/v5/otp"
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""
+    twilio_api_base_url: str = "https://api.twilio.com/2010-04-01"
+
+    # Upload limits (Step 5: max 500 MB, max 3 minutes for source video)
+    max_upload_bytes: int = 500 * 1024 * 1024
+    max_image_upload_bytes: int = 10 * 1024 * 1024
+    max_clip_seconds: int = 180
+    upload_part_size_bytes: int = Field(default=10 * 1024 * 1024, ge=5 * 1024 * 1024, le=100 * 1024 * 1024)
+    list_image_max_bytes: int = 150 * 1024
+
+    # AI Gateway settings (keys ONLY in env file with mode 600, never DB/browser/git)
+    ai_global_enabled: bool = True
+    ai_call_timeout_seconds: float = Field(default=20.0, gt=1.0, le=60.0)
+    ai_cache_ttl_seconds: int = Field(default=86400, ge=60, le=604800)
+    ai_global_monthly_cap_micro: int = Field(default=500_000_000, ge=0)  # $500 in micro-USD
+    ai_business_daily_budget_micro: int = Field(default=500_000, ge=0)
+    ai_business_monthly_budget_micro: int = Field(default=10_000_000, ge=0)
+    openai_api_key: str = ""
+    gemini_api_key: str = ""
+    anthropic_api_key: str = ""
+    openai_api_base_url: str = "https://api.openai.com/v1"
+    gemini_api_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    anthropic_api_base_url: str = "https://api.anthropic.com/v1"
 
     # Billing and observability
     razorpay_key_id: str = ""

@@ -16,6 +16,7 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     first_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     last_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    email_verified_at: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
     phone_e164: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
     language: Mapped[str] = mapped_column(String(2), default="gu", server_default="gu", nullable=False)
     status: Mapped[str] = mapped_column(String(16), default="active", server_default="active", nullable=False)
@@ -73,10 +74,12 @@ class RefreshToken(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("users.id", name="fk_refresh_tokens_user_id"),
         nullable=False,
     )
+    family_id: Mapped[uuid.UUID] = mapped_column(UUID_TYPE, nullable=False)
     token_hash: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(TS_TYPE, nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
     device: Mapped[str | None] = mapped_column(Text, nullable=True)
     __table_args__ = (
         Index("ix_refresh_tokens_user_expires", "user_id", "expires_at"),
+        Index("ix_refresh_tokens_family_id", "family_id"),
     )

@@ -1,6 +1,6 @@
 """Real PostgreSQL 16+ tenant isolation & RLS test suite (AGENTS.md rule t4).
 
-Runs against TEST_DATABASE_URL (never SQLite). Proves:
+Runs against TEST_DATABASE_URL (real PostgreSQL 16+). Proves:
 1. Every table with business_id has ENABLE + FORCE ROW LEVEL SECURITY and at least one policy.
 2. With app.business_id = A, raw SELECT on every tenant table returns zero rows of business B.
 3. With app.business_id unset or empty (''), raw SELECT returns zero rows at all.

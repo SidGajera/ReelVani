@@ -12,7 +12,12 @@ from app.core.logging import configure_logging
 from app.core.middleware import BrotliOrGZipMiddleware, RequestContextAndTimingMiddleware
 from app.core.redis import close_redis
 from app.db.session import dispose_engines
+from app.routers import admin_ai as admin_ai_router
+from app.routers import assets as assets_router
+from app.routers import auth as auth_router
 from app.routers import health as root_health
+from app.routers import jobs as jobs_router
+from app.routers import onboarding as onboarding_router
 
 settings = get_settings()
 configure_logging(settings.log_level)
@@ -42,8 +47,13 @@ app.add_middleware(
     allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
-    allow_headers=["Content-Type", "Authorization", "X-CSRF-Token", "X-Request-ID"],
+    allow_headers=["Content-Type", "Authorization", "X-Business-Id", "X-CSRF-Token", "X-Request-ID"],
 )
 
 app.include_router(root_health.router)
 app.include_router(health_v1.router, prefix="/api/v1")
+app.include_router(auth_router.router)
+app.include_router(onboarding_router.router)
+app.include_router(assets_router.router)
+app.include_router(jobs_router.router)
+app.include_router(admin_ai_router.router)

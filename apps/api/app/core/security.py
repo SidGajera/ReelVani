@@ -26,18 +26,47 @@ def verify_password(password: str, hashed: str) -> bool:
 
 
 def hash_code(code: str) -> str:
-    """Login codes are stored hashed (HMAC), never in plain text."""
+    """Login codes are stored hashed (HMAC-SHA256), never in plain text."""
     return hmac.new(get_settings().jwt_secret.encode(), code.encode(), hashlib.sha256).hexdigest()
+
+
+def verify_code_constant_time(code: str, expected_hash: str) -> bool:
+    """Constant-time comparison for OTP code verification."""
+    candidate = hash_code(code)
+    return hmac.compare_digest(candidate, expected_hash)
 
 
 def new_login_code() -> str:
     return f"{secrets.randbelow(1_000_000):06d}"
 
 
-def create_access_token(subject: str, tenant_public_id: str, minutes: int = 15) -> str:
+def new_refresh_token() -> str:
+    """Generate a high-entropy opaque refresh token (stored hashed in DB)."""
+    return secrets.token_urlsafe(48)
+
+
+def hash_token(token: str) -> str:
+    """Hash opaque refresh tokens with HMAC-SHA256 before DB storage or lookup."""
+    return hmac.new(get_settings().jwt_secret.encode(), token.encode(), hashlib.sha256).hexdigest()
+
+
+def create_access_token(
+    subject: str,
+    tenant_public_id: str = "",
+    minutes: int | None = None,
+) -> str:
+    s = get_settings()
+    ttl_minutes = minutes if minutes is not None else s.access_token_minutes
     now = int(time.time())
-    payload = {"sub": subject, "tid": tenant_public_id, "iat": now, "exp": now + minutes * 60}
-    return jwt.encode(payload, get_settings().jwt_secret, algorithm="HS256")
+    payload = {
+        "sub": subject,
+        "tid": tenant_public_id,
+        "typ": "access",
+        "jti": secrets.token_hex(16),
+        "iat": now,
+        "exp": now + ttl_minutes * 60,
+    }
+    return jwt.encode(payload, s.jwt_secret, algorithm="HS256")
 
 
 def decode_access_token(token: str) -> dict:

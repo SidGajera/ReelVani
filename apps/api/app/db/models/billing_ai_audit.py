@@ -92,6 +92,7 @@ class AiUsage(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     cost_micro: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0", nullable=False)
     latency_ms: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     cache_hit: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    prompt_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False)
     __table_args__ = (
         Index("ix_ai_usage_business_created", "business_id", "created_at"),
