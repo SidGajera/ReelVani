@@ -1,5 +1,10 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
 jobs:
   api:
     runs-on: ubuntu-latest
@@ -109,3 +114,36 @@ jobs:
             -g dart-dio
             -o /github/workspace/packages/dart_client
             --additional-properties=pubName=reelvani_api,pubVersion=0.1.0
+
+  nightly-restore-verify:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: reelvani_src
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U postgres -d reelvani_src" --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      PGPASSWORD: postgres_ci_password
+      MIGRATION_DATABASE_URL: postgresql+psycopg://postgres:postgres_ci_password@127.0.0.1:5432/reelvani_src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r apps/api/requirements.txt
+      - name: migrate source database
+        working-directory: apps/api
+        run: alembic upgrade head
+      - name: create backup dump and row-count manifest
+        run: bash scripts/db_backup.sh --plain --tier daily --out-dir /tmp/rv-backups
+      - name: restore into empty scratch DB and verify counts + FKs
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE reelvani_restore_scratch ENCODING 'UTF8';"
+          DUMP="$(ls -1t /tmp/rv-backups/daily/*.dump | head -n1)"
+          COUNTS="$(ls -1t /tmp/rv-backups/daily/*.counts.json | head -n1)"
+          bash scripts/db_restore.sh --file "$DUMP" --target-url "postgresql://postgres:postgres_ci_password@127.0.0.1:5432/reelvani_restore_scratch" --counts "$COUNTS"

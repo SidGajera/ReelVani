@@ -1,0 +1,10 @@
+[Unit]
+Description=ReelVani VPS Alert Check (disk, RAM, load, systemd, DLQ, backup age, /health)
+
+[Service]
+Type=oneshot
+User=root
+Environment=ENV_FILE=/etc/reelvani/production.env
+Environment=BACKUP_DIR=/var/backups/reelvani/daily
+Environment=HEALTH_URL=http://127.0.0.1:8000/health
+ExecStart=/opt/reelvani/current/scripts/check_vps_alerts.sh

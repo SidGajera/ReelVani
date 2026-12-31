@@ -1,0 +1,27 @@
+[Unit]
+Description=ReelVani Web (Next.js customer app and landing page)
+After=network.target reelvani-api.service
+
+[Service]
+Type=simple
+User=deploy
+Group=deploy
+WorkingDirectory=/opt/reelvani/current/apps/web
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+EnvironmentFile=/etc/reelvani/production.env
+ExecStart=/usr/bin/npm run start -- --hostname 127.0.0.1 --port 3000
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+MemoryMax=768M
+CPUQuota=100%
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/reelvani/current/apps/web/.next/cache /var/log/reelvani
+
+[Install]
+WantedBy=multi-user.target

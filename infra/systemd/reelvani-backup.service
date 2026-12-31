@@ -1,0 +1,19 @@
+[Unit]
+Description=ReelVani Daily Encrypted Offsite PostgreSQL Backup and Media Sync
+After=postgresql.service reelvani-storage.service
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/reelvani/production.env
+Environment=BACKUP_DIR=/var/backups/reelvani
+Environment=BACKUP_REQUIRE_OFFSITE=1
+Environment=PGHOST=127.0.0.1
+Environment=PGPORT=5432
+Environment=PGUSER=reelvani_owner
+Environment=PGDATABASE=reelvani
+Environment=PGPASSFILE=/etc/reelvani/pgpass
+ExecStart=/opt/reelvani/current/scripts/db_backup.sh
+ExecStartPost=/opt/reelvani/current/scripts/offsite_media_sync.sh
+Nice=15
+IOSchedulingClass=idle

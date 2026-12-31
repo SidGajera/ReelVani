@@ -1,0 +1,24 @@
+[Unit]
+Description=ReelVani Transactional Outbox Dispatcher
+After=network.target postgresql.service pgbouncer.service redis-server.service
+
+[Service]
+Type=simple
+User=deploy
+Group=deploy
+WorkingDirectory=/opt/reelvani/current/apps/worker
+EnvironmentFile=/etc/reelvani/production.env
+ExecStart=/opt/reelvani/venv/bin/python -m worker.dispatcher --poll-interval 0.5
+Restart=always
+RestartSec=3
+TimeoutStopSec=25
+MemoryMax=256M
+CPUQuota=50%
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/log/reelvani
+
+[Install]
+WantedBy=multi-user.target

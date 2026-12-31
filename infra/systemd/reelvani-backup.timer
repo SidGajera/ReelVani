@@ -1,0 +1,10 @@
+[Unit]
+Description=Run ReelVani daily backup every 24h (alerts fire if older than 26h)
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

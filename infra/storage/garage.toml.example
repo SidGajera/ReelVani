@@ -1,0 +1,26 @@
+# Garage S3-compatible object storage template (AGPL-3.0, single binary, low RAM).
+# Choice rationale: Garage runs in a single static binary with ~50-100 MB RAM and
+# clean S3 SigV4 support, well suited for one Hostinger KVM VPS without Docker.
+# Moving to Cloudflare R2 later requires changing only S3_* env vars.
+#
+# Copy to /etc/garage/garage.toml (chmod 640, root:deploy) and generate real hex secrets:
+#   openssl rand -hex 32
+
+metadata_dir = "/var/lib/reelvani/garage/meta"
+data_dir = "/var/lib/reelvani/garage/data"
+db_engine = "lmdb"
+replication_factor = 1
+
+rpc_bind_addr = "127.0.0.1:3901"
+rpc_public_addr = "127.0.0.1:3901"
+rpc_secret = "CHANGE_ME_64_HEX_CHARS"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "127.0.0.1:3900"
+root_domain = ".s3.garage.localhost"
+
+[admin]
+# NEVER expose port 3903 via nginx or UFW. Localhost only.
+api_bind_addr = "127.0.0.1:3903"
+admin_token = "CHANGE_ME_64_HEX_CHARS"

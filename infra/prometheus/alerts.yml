@@ -1,0 +1,114 @@
+groups:
+  - name: reelvani-phase1
+    interval: 30s
+    rules:
+      - alert: ReelvaniQueueDepthHigh
+        expr: reelvani_queue_depth > 25
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Queue depth above threshold for 5 minutes ({{ $labels.queue }})"
+          description: "Scale worker instances for queue {{ $labels.queue }} (depth={{ $value }})."
+
+      - alert: ReelvaniRenderFailureRateHigh
+        expr: (sum(rate(reelvani_render_failures_total[10m])) / clamp_min(sum(rate(reelvani_job_stage_duration_seconds_count[10m])), 1)) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Render failure rate exceeded 5 percent"
+          description: "Investigate render worker logs and error_code breakdown."
+
+      - alert: ReelvaniApiLatencyP95High
+        expr: histogram_quantile(0.95, sum(rate(reelvani_http_request_duration_seconds_bucket[5m])) by (le)) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API p95 latency exceeded 800 ms"
+          description: "Check slow requests, DB query plans, and Redis cache hit rate."
+
+      - alert: ReelvaniAiProviderFailureRateHigh
+        expr: (sum by (provider) (rate(reelvani_ai_requests_total{status="error"}[10m])) / clamp_min(sum by (provider) (rate(reelvani_ai_requests_total[10m])), 1)) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI provider failure rate exceeded 5 percent ({{ $labels.provider }})"
+          description: "Check provider status or adjust routing order in Admin AI control."
+
+  - name: reelvani-vps-host
+    interval: 30s
+    rules:
+      - alert: ReelvaniDiskUsageHigh
+        expr: (1 - (node_filesystem_avail_bytes{mountpoint="/",fstype!="tmpfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="tmpfs"})) * 100 > 70
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Root disk usage exceeded 70 percent"
+          description: "Disk usage is {{ $value | printf \"%.1f\" }}%. New uploads stop at 85%. Follow docs/RUNBOOK.md full-disk steps."
+
+      - alert: ReelvaniRamUsageHigh
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RAM usage exceeded 85 percent"
+          description: "Available memory is low ({{ $value | printf \"%.1f\" }}% used). Check render worker MemoryMax and PostgreSQL shared_buffers."
+
+      - alert: ReelvaniCpuLoadHigh
+        expr: node_load15 > count(node_cpu_seconds_total{mode="idle"}) without (cpu, mode)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "System load exceeded CPU count for 10 minutes"
+          description: "15-minute load average ({{ $value }}) is above CPU core count. Throttle render concurrency or resize VPS."
+
+      - alert: ReelvaniSystemdUnitFailed
+        expr: node_systemd_unit_state{state="failed",name=~"reelvani-.*|postgresql.*|pgbouncer.*|redis-server.*|nginx.*"} == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "systemd unit failed: {{ $labels.name }}"
+          description: "Inspect with journalctl -u {{ $labels.name }} -n 100."
+
+      - alert: ReelvaniDeadLetterQueueNonEmpty
+        expr: sum(reelvani_dlq_depth) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Dead-letter queue is above zero"
+          description: "Inspect failed jobs via python -m worker.cli dlq-list and requeue after fixing root cause."
+
+      - alert: ReelvaniBackupStale
+        expr: (time() - reelvani_last_backup_timestamp_seconds) > 93600
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Latest PostgreSQL backup is older than 26 hours"
+          description: "Check systemctl status reelvani-backup.timer and journalctl -u reelvani-backup.service."
+
+      - alert: ReelvaniOffsiteBackupStale
+        expr: (time() - reelvani_last_offsite_backup_timestamp_seconds) > 93600
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Latest offsite backup (R2/B2) is older than 26 hours"
+          description: "Check BACKUP_S3_BUCKET credentials, encryption key, and journalctl -u reelvani-backup.service."
+
+      - alert: ReelvaniRestoreDrillStale
+        expr: (time() - reelvani_last_restore_drill_timestamp_seconds) > 3024000
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Monthly restore drill is older than 35 days"
+          description: "Restore the latest offsite backup on a second machine, run verify_db_restore.py, and log the PASS row in docs/BACKUP_LOG.md."

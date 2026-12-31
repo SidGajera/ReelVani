@@ -1,0 +1,27 @@
+[Unit]
+Description=ReelVani Admin Panel (separate Next.js app on admin.<domain>)
+After=network.target reelvani-api.service
+
+[Service]
+Type=simple
+User=deploy
+Group=deploy
+WorkingDirectory=/opt/reelvani/current/apps/admin
+Environment=NODE_ENV=production
+Environment=PORT=3001
+Environment=HOSTNAME=127.0.0.1
+EnvironmentFile=/etc/reelvani/production.env
+ExecStart=/usr/bin/npm run start -- --hostname 127.0.0.1 --port 3001
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+MemoryMax=512M
+CPUQuota=50%
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/reelvani/current/apps/admin/.next/cache /var/log/reelvani
+
+[Install]
+WantedBy=multi-user.target

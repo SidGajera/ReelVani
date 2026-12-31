@@ -1,0 +1,23 @@
+[Unit]
+Description=ReelVani Object Storage (Garage S3-compatible server, localhost only)
+After=network.target
+
+[Service]
+Type=simple
+User=deploy
+Group=deploy
+ExecStart=/usr/local/bin/garage -c /etc/garage/garage.toml server
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+MemoryMax=1G
+CPUQuota=100%
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/reelvani/garage
+
+[Install]
+WantedBy=multi-user.target
