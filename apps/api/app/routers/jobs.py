@@ -2,15 +2,25 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 from redis.asyncio import Redis
+from sqlalchemy import select
 
+from app.core.errors import AppError
 from app.core.redis import get_redis
-from app.db.models.jobs import RenderJob
+from app.db.compat import new_uuid7
+from app.db.models.jobs import OutboxEvent, RenderJob, RenderOutput
 from app.deps.auth import BusinessContext, get_current_business
-from app.schemas.jobs import JobCancelResponse, JobCreateBody, JobResponse
+from app.schemas.jobs import (
+    DownloadAllResponse,
+    JobCancelResponse,
+    JobCreateBody,
+    JobOutputItem,
+    JobResponse,
+)
 from app.services.jobs import (
     cancel_job,
     create_job_idempotent,
@@ -22,7 +32,29 @@ from app.services.jobs import (
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 
-def _to_job_response(job: RenderJob, queue_position: int | None = None) -> JobResponse:
+def _to_job_response(
+    job: RenderJob,
+    queue_position: int | None = None,
+    outputs: list[RenderOutput] | None = None,
+) -> JobResponse:
+    variant_map: dict[str, str] = {}
+    raw_manifest = job.options_json.get("outputs", []) if isinstance(job.options_json, dict) else []
+    if isinstance(raw_manifest, list):
+        for item in raw_manifest:
+            if isinstance(item, dict) and item.get("output_id") and item.get("variant"):
+                variant_map[str(item["output_id"])] = str(item["variant"])
+    out_items = [
+        JobOutputItem(
+            id=o.id,
+            kind=o.kind,
+            variant=variant_map.get(str(o.id)),
+            state=o.state,  # type: ignore[arg-type]
+            asset_id=o.asset_id,
+            error_code=o.error_code,
+            progress_pct=100 if o.state == "done" else (job.progress_pct if o.state == "running" else 0),
+        )
+        for o in (outputs or [])
+    ]
     return JobResponse(
         id=job.id,
         business_id=job.business_id,
@@ -34,6 +66,7 @@ def _to_job_response(job: RenderJob, queue_position: int | None = None) -> JobRe
         error_code=job.error_code,
         friendly_message=friendly_job_message(job.error_code),
         queue_position=queue_position,
+        outputs=out_items,
         started_at=job.started_at,
         finished_at=job.finished_at,
         created_at=job.created_at,
@@ -67,14 +100,71 @@ async def post_job(
 @router.get(
     "/{job_id}",
     response_model=JobResponse,
-    summary="Poll job progress and friendly status (SSE fallback)",
+    summary="Poll job progress, stage, and per-output states (SSE fallback)",
 )
 async def get_job(
     job_id: uuid.UUID,
     ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
 ) -> JobResponse:
     job = await get_job_for_business(ctx.db, business_id=ctx.business_id, job_id=job_id)
-    return _to_job_response(job)
+    outputs = list(
+        (
+            await ctx.db.scalars(
+                select(RenderOutput).where(
+                    RenderOutput.render_job_id == job.id,
+                    RenderOutput.business_id == ctx.business_id,
+                )
+            )
+        ).all()
+    )
+    return _to_job_response(job, outputs=outputs)
+
+
+@router.post(
+    "/{job_id}/download-all",
+    response_model=DownloadAllResponse,
+    status_code=202,
+    summary="Queue a worker-built ZIP containing all completed outputs for a job",
+)
+async def post_job_download_all(
+    job_id: uuid.UUID,
+    request: Request,
+    ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
+) -> DownloadAllResponse:
+    job = await get_job_for_business(ctx.db, business_id=ctx.business_id, job_id=job_id)
+    outputs = list(
+        (
+            await ctx.db.scalars(
+                select(RenderOutput).where(
+                    RenderOutput.render_job_id == job.id,
+                    RenderOutput.business_id == ctx.business_id,
+                )
+            )
+        ).all()
+    )
+    done_asset_ids = [str(o.asset_id) for o in outputs if o.state == "done" and o.asset_id is not None]
+    if not done_asset_ids:
+        raise AppError(409, "no_ready_outputs", "No finished outputs are ready to bundle yet.")
+    ts = datetime.now(UTC)
+    rid = getattr(request.state, "request_id", "-")
+    ctx.db.add(
+        OutboxEvent(
+            id=new_uuid7(),
+            business_id=ctx.business_id,
+            topic="export.zip_build",
+            payload_json={
+                "job_id": str(job.id),
+                "business_id": str(ctx.business_id),
+                "asset_ids": done_asset_ids,
+                "request_id": rid,
+            },
+            status="pending",
+            created_at=ts,
+            updated_at=ts,
+        )
+    )
+    await ctx.db.commit()
+    return DownloadAllResponse(job_id=job.id, output_count=len(done_asset_ids))
 
 
 @router.get(

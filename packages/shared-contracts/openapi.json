@@ -288,6 +288,16 @@
             ],
             "title": "Music Asset Id"
           },
+          "tts_user_confirmed": {
+            "default": false,
+            "title": "Tts User Confirmed",
+            "type": "boolean"
+          },
+          "voice_clone_detected": {
+            "default": false,
+            "title": "Voice Clone Detected",
+            "type": "boolean"
+          },
           "voiceover_asset_id": {
             "anyOf": [
               {
@@ -299,6 +309,16 @@
               }
             ],
             "title": "Voiceover Asset Id"
+          },
+          "voiceover_source": {
+            "default": "none",
+            "enum": [
+              "none",
+              "recorded",
+              "tts"
+            ],
+            "title": "Voiceover Source",
+            "type": "string"
           }
         },
         "title": "AudioTrack",
@@ -1055,6 +1075,36 @@
         "title": "DependencyStatus",
         "type": "object"
       },
+      "DownloadAllResponse": {
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "message": {
+            "default": "Preparing your ZIP download. Your files stay private.",
+            "title": "Message",
+            "type": "string"
+          },
+          "output_count": {
+            "title": "Output Count",
+            "type": "integer"
+          },
+          "status": {
+            "const": "queued",
+            "default": "queued",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "output_count"
+        ],
+        "title": "DownloadAllResponse",
+        "type": "object"
+      },
       "EdlDocument": {
         "additionalProperties": false,
         "properties": {
@@ -1426,6 +1476,77 @@
         "title": "JobCreateBody",
         "type": "object"
       },
+      "JobOutputItem": {
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "progress_pct": {
+            "default": 0,
+            "title": "Progress Pct",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "partial",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state"
+        ],
+        "title": "JobOutputItem",
+        "type": "object"
+      },
       "JobResponse": {
         "properties": {
           "attempt": {
@@ -1487,6 +1608,13 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/JobOutputItem"
+            },
+            "title": "Outputs",
+            "type": "array"
           },
           "progress_pct": {
             "title": "Progress Pct",
@@ -2031,6 +2159,155 @@
         "title": "OverlayTrack",
         "type": "object"
       },
+      "PolicyCheckRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "has_organic_proof": {
+            "default": false,
+            "title": "Has Organic Proof",
+            "type": "boolean"
+          },
+          "music_licence_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Music Licence Id"
+          },
+          "transcript_text": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Text"
+          }
+        },
+        "title": "PolicyCheckRequestBody",
+        "type": "object"
+      },
+      "PolicyCheckResponse": {
+        "properties": {
+          "blocks_export": {
+            "title": "Blocks Export",
+            "type": "boolean"
+          },
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyFindingResponse"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "reassurance": {
+            "default": "Nothing posts without your approval. Easy undo anytime.",
+            "title": "Reassurance",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "clear",
+              "warn",
+              "block"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "result",
+          "blocks_export",
+          "findings",
+          "checked_at"
+        ],
+        "title": "PolicyCheckResponse",
+        "type": "object"
+      },
+      "PolicyFindingResponse": {
+        "properties": {
+          "category": {
+            "enum": [
+              "music_licence",
+              "risky_claim",
+              "customer_blame",
+              "face_lock"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "matched_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Text"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "warn",
+              "block"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "suggestion": {
+            "title": "Suggestion",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "category",
+          "severity",
+          "title",
+          "message",
+          "suggestion"
+        ],
+        "title": "PolicyFindingResponse",
+        "type": "object"
+      },
       "PresignedPartSchema": {
         "properties": {
           "part_number": {
@@ -2171,6 +2448,111 @@
           "first_name"
         ],
         "title": "ProfileUpdateBody",
+        "type": "object"
+      },
+      "ProjectCreateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "edl": {
+            "$ref": "#/components/schemas/EdlDocument"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ProjectCreateBody",
+        "type": "object"
+      },
+      "ProjectListItem": {
+        "properties": {
+          "edl_version": {
+            "title": "Edl Version",
+            "type": "integer"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "title",
+          "status",
+          "edl_version",
+          "updated_at"
+        ],
+        "title": "ProjectListItem",
+        "type": "object"
+      },
+      "ProjectListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "title": "ProjectListResponse",
+        "type": "object"
+      },
+      "ProjectResponse": {
+        "properties": {
+          "business_id": {
+            "format": "uuid",
+            "title": "Business Id",
+            "type": "string"
+          },
+          "edl": {
+            "$ref": "#/components/schemas/EdlDocument"
+          },
+          "edl_version": {
+            "title": "Edl Version",
+            "type": "integer"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "business_id",
+          "title",
+          "status",
+          "edl_version",
+          "edl"
+        ],
+        "title": "ProjectResponse",
         "type": "object"
       },
       "ProviderStatusItem": {
@@ -2508,6 +2890,35 @@
           "provider_order"
         ],
         "title": "RouteUpdateBody",
+        "type": "object"
+      },
+      "ShareLinkResponse": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "expires_in_seconds": {
+            "default": 604800,
+            "title": "Expires In Seconds",
+            "type": "integer"
+          },
+          "reassurance": {
+            "default": "Nothing posts without your approval. Easy undo anytime.",
+            "title": "Reassurance",
+            "type": "string"
+          },
+          "share_url": {
+            "title": "Share Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "share_url"
+        ],
+        "title": "ShareLinkResponse",
         "type": "object"
       },
       "SignedAssetUrlResponse": {
@@ -3030,6 +3441,11 @@
       "VideoClipItem": {
         "additionalProperties": false,
         "properties": {
+          "ai_generated": {
+            "default": false,
+            "title": "Ai Generated",
+            "type": "boolean"
+          },
           "crop_keyframes": {
             "items": {
               "$ref": "#/components/schemas/CropKeyframe"
@@ -3059,6 +3475,16 @@
           "source_asset_id": {
             "format": "uuid",
             "title": "Source Asset Id",
+            "type": "string"
+          },
+          "source_origin": {
+            "default": "recorded",
+            "enum": [
+              "recorded",
+              "imported",
+              "ai_generated"
+            ],
+            "title": "Source Origin",
             "type": "string"
           },
           "speed": {
@@ -4013,6 +4439,81 @@
         ]
       }
     },
+    "/assets/{asset_id}/share-link": {
+      "post": {
+        "operationId": "post_asset_share_link_assets__asset_id__share_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create a 7-day signed share link redirecting to a <=15-min storage URL",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
     "/assets/{asset_id}/url": {
       "get": {
         "operationId": "get_asset_url_assets__asset_id__url_get",
@@ -4025,6 +4526,16 @@
               "format": "uuid",
               "title": "Asset Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "download",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Download",
+              "type": "boolean"
             }
           },
           {
@@ -4082,7 +4593,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Get signed GET URL (expires in 15 minutes maximum)",
+        "summary": "Get signed GET URL (expires in 15 minutes maximum, optional Content-Disposition)",
         "tags": [
           "assets"
         ]
@@ -4849,7 +5360,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Poll job progress and friendly status (SSE fallback)",
+        "summary": "Poll job progress, stage, and per-output states (SSE fallback)",
         "tags": [
           "jobs"
         ]
@@ -4925,6 +5436,81 @@
           }
         },
         "summary": "Request cancellation between stages (keeps completed files)",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/jobs/{job_id}/download-all": {
+      "post": {
+        "operationId": "post_job_download_all_jobs__job_id__download_all_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadAllResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue a worker-built ZIP containing all completed outputs for a job",
         "tags": [
           "jobs"
         ]
@@ -5296,6 +5882,156 @@
         "summary": "Policy Shield check warning when uploaded music lacks a licence ID",
         "tags": [
           "audio"
+        ]
+      }
+    },
+    "/projects": {
+      "get": {
+        "operationId": "get_projects_projects_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List recent projects for the active business (Your Studio P1-23)",
+        "tags": [
+          "editor"
+        ]
+      },
+      "post": {
+        "operationId": "post_create_project_projects_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create a draft video project with optional initial EDL JSON",
+        "tags": [
+          "editor"
         ]
       }
     },
@@ -5780,6 +6516,164 @@
         ]
       }
     },
+    "/projects/{project_id}/policy-check": {
+      "get": {
+        "operationId": "get_policy_check_projects__project_id__policy_check_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get the latest saved Policy Shield check for a project",
+        "tags": [
+          "policy"
+        ]
+      },
+      "post": {
+        "operationId": "post_policy_check_projects__project_id__policy_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyCheckRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Policy Shield (music licence, risky claims, blame copy, Face Lock) and save row",
+        "tags": [
+          "policy"
+        ]
+      }
+    },
     "/projects/{project_id}/suggestions": {
       "get": {
         "operationId": "get_suggestions_projects__project_id__suggestions_get",
@@ -6052,6 +6946,49 @@
         "summary": "Readiness check (PostgreSQL, Redis, storage)",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/share/{token}": {
+      "get": {
+        "operationId": "get_share_redirect_share__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "307": {
+            "description": "Redirect to short-lived signed media URL"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve a 7-day share link into a fresh <=15-min signed storage URL",
+        "tags": [
+          "share"
         ]
       }
     }

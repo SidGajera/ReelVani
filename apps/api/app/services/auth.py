@@ -218,6 +218,7 @@ async def verify_otp(
             updated_at=ts,
         )
         db.add(user)
+        await db.flush()
     else:
         if user.status != "active":
             await db.commit()

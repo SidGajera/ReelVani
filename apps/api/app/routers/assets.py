@@ -5,10 +5,21 @@ Video bytes never pass through this API. All transfers use presigned S3-compatib
 """
 from __future__ import annotations
 
+import time
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel
+from sqlalchemy import select
 
+from app.core.config import get_settings
+from app.core.errors import AppError
+from app.core.urls import share_link_url
+from app.db.compat import new_uuid7
+from app.db.models.billing_ai_audit import AuditLog
+from app.db.models.media import Asset
 from app.deps.auth import BusinessContext, get_current_business
 from app.schemas.assets import (
     AssetKind,
@@ -26,7 +37,13 @@ from app.services.assets import (
     list_assets,
     soft_delete_asset,
 )
-from app.services.storage import IMMUTABLE_CACHE_CONTROL, StorageClient, build_storage_client
+from app.services.storage import (
+    IMMUTABLE_CACHE_CONTROL,
+    StorageClient,
+    build_storage_client,
+    sign_local_token,
+    verify_local_token,
+)
 
 router = APIRouter(prefix="/assets", tags=["assets"])
 
@@ -106,11 +123,12 @@ async def get_assets(
 @router.get(
     "/{asset_id}/url",
     response_model=SignedAssetUrlResponse,
-    summary="Get signed GET URL (expires in 15 minutes maximum)",
+    summary="Get signed GET URL (expires in 15 minutes maximum, optional Content-Disposition)",
 )
 async def get_asset_url(
     asset_id: uuid.UUID,
     response: Response,
+    download: bool = Query(default=False),
     ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
     storage: StorageClient = Depends(get_storage_client),  # noqa: B008
 ) -> SignedAssetUrlResponse:
@@ -120,6 +138,7 @@ async def get_asset_url(
         business_id=ctx.business_id,
         asset_id=asset_id,
         storage=storage,
+        download=download,
     )
     return SignedAssetUrlResponse(
         asset_id=aid,
@@ -127,6 +146,87 @@ async def get_asset_url(
         expires_in_seconds=ttl,
         cache_control=IMMUTABLE_CACHE_CONTROL,
     )
+
+
+class ShareLinkResponse(BaseModel):
+    asset_id: uuid.UUID
+    share_url: str
+    expires_in_seconds: int = 604_800
+    reassurance: str = "Nothing posts without your approval. Easy undo anytime."
+
+
+@router.post(
+    "/{asset_id}/share-link",
+    response_model=ShareLinkResponse,
+    summary="Create a 7-day signed share link redirecting to a <=15-min storage URL",
+)
+async def post_asset_share_link(
+    asset_id: uuid.UUID,
+    request: Request,
+    ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
+) -> ShareLinkResponse:
+    asset = (
+        await ctx.db.scalars(
+            select(Asset).where(
+                Asset.id == asset_id,
+                Asset.business_id == ctx.business_id,
+                Asset.deleted_at.is_(None),
+            )
+        )
+    ).first()
+    if asset is None:
+        raise AppError(404, "asset_not_found", "Asset not found.")
+
+    s = get_settings()
+    ttl_7d = 604_800
+    tok = sign_local_token(
+        action="share_redirect",
+        key=asset.storage_key,
+        expires_at=int(time.time()) + ttl_7d,
+        secret=s.jwt_secret or "local-storage-dev-key",
+    )
+    ts = datetime.now(UTC)
+    ctx.db.add(
+        AuditLog(
+            id=new_uuid7(),
+            user_id=ctx.user.id,
+            business_id=ctx.business_id,
+            action="export.share_link_created",
+            ip=request.client.host if request.client else None,
+            ua=request.headers.get("user-agent"),
+            created_at=ts,
+            updated_at=ts,
+        )
+    )
+    await ctx.db.commit()
+    return ShareLinkResponse(
+        asset_id=asset.id,
+        share_url=share_link_url(tok),
+        expires_in_seconds=ttl_7d,
+    )
+
+
+share_router = APIRouter(tags=["share"])
+
+
+@share_router.get(
+    "/share/{token}",
+    summary="Resolve a 7-day share link into a fresh <=15-min signed storage URL",
+    responses={307: {"description": "Redirect to short-lived signed media URL"}},
+)
+async def get_share_redirect(
+    token: str,
+    storage: StorageClient = Depends(get_storage_client),  # noqa: B008
+) -> RedirectResponse:
+    s = get_settings()
+    data = verify_local_token(
+        token,
+        expected_action="share_redirect",
+        secret=s.jwt_secret or "local-storage-dev-key",
+    )
+    ttl = min(s.signed_url_ttl_seconds, 900)
+    signed = storage.presign_get_object(str(data["k"]), ttl)
+    return RedirectResponse(url=signed, status_code=307, headers={"Cache-Control": "no-store"})
 
 
 @router.delete(

@@ -16,6 +16,26 @@
           "default": null,
           "title": "Voiceover Asset Id"
         },
+        "voiceover_source": {
+          "default": "none",
+          "enum": [
+            "none",
+            "recorded",
+            "tts"
+          ],
+          "title": "Voiceover Source",
+          "type": "string"
+        },
+        "tts_user_confirmed": {
+          "default": false,
+          "title": "Tts User Confirmed",
+          "type": "boolean"
+        },
+        "voice_clone_detected": {
+          "default": false,
+          "title": "Voice Clone Detected",
+          "type": "boolean"
+        },
         "music_asset_id": {
           "anyOf": [
             {
@@ -309,6 +329,21 @@
           "maxItems": 40,
           "title": "Crop Keyframes",
           "type": "array"
+        },
+        "source_origin": {
+          "default": "recorded",
+          "enum": [
+            "recorded",
+            "imported",
+            "ai_generated"
+          ],
+          "title": "Source Origin",
+          "type": "string"
+        },
+        "ai_generated": {
+          "default": false,
+          "title": "Ai Generated",
+          "type": "boolean"
         }
       },
       "required": [

@@ -47,6 +47,49 @@ def parse_edl(raw: dict[str, Any] | None) -> EdlDocument:
     return EdlDocument.model_validate(raw)
 
 
+async def create_project(
+    db: AsyncSession,
+    *,
+    business_id: uuid.UUID,
+    title: str,
+    edl: EdlDocument,
+    now: datetime | None = None,
+) -> tuple[Project, EdlDocument]:
+    ts = now or _utcnow()
+    proj = Project(
+        id=new_uuid7(),
+        business_id=business_id,
+        title=title.strip(),
+        status="draft",
+        edl_json=edl.model_dump(mode="json"),
+        edl_version=1,
+        created_at=ts,
+        updated_at=ts,
+    )
+    db.add(proj)
+    await db.commit()
+    return proj, edl
+
+
+async def list_projects(
+    db: AsyncSession,
+    *,
+    business_id: uuid.UUID,
+    limit: int = 20,
+) -> list[Project]:
+    capped = max(1, min(limit, 50))
+    return list(
+        (
+            await db.scalars(
+                select(Project)
+                .where(Project.business_id == business_id, Project.deleted_at.is_(None))
+                .order_by(Project.updated_at.desc())
+                .limit(capped)
+            )
+        ).all()
+    )
+
+
 async def get_project_edl(
     db: AsyncSession,
     *,

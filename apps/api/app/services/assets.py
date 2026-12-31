@@ -210,6 +210,7 @@ async def get_signed_asset_url(
     business_id: uuid.UUID,
     asset_id: uuid.UUID,
     storage: StorageClient,
+    download: bool = False,
     settings: Settings | None = None,
 ) -> tuple[uuid.UUID, str, int]:
     s = settings or get_settings()
@@ -225,8 +226,27 @@ async def get_signed_asset_url(
     if asset is None:
         raise AppError(404, "asset_not_found", "Asset not found.")
     ttl = min(s.signed_url_ttl_seconds, 900)
-    url = storage.presign_get_object(asset.storage_key, ttl)
+    filename: str | None = None
+    if download:
+        ext = _ext_for_mime(asset.mime)
+        filename = f"reelvani-{str(asset.id)[:8]}{ext}"
+    url = storage.presign_get_object(asset.storage_key, ttl, download_filename=filename)
     return asset.id, url, ttl
+
+
+def _ext_for_mime(mime: str) -> str:
+    return {
+        "video/mp4": ".mp4",
+        "video/quicktime": ".mov",
+        "video/webm": ".webm",
+        "image/jpeg": ".jpg",
+        "image/png": ".png",
+        "image/webp": ".webp",
+        "audio/mpeg": ".mp3",
+        "text/plain": ".srt",
+        "text/plain; charset=utf-8": ".srt",
+        "application/zip": ".zip",
+    }.get(mime.strip().lower(), ".bin")
 
 
 async def soft_delete_asset(

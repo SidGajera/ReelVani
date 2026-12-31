@@ -35,6 +35,8 @@ class VideoClipItem(BaseModel):
     out_ms: int = Field(..., ge=1, le=180_000)
     speed: float = Field(default=1.0, ge=0.25, le=4.0)
     crop_keyframes: list[CropKeyframe] = Field(default_factory=list, max_length=40)
+    source_origin: Literal["recorded", "imported", "ai_generated"] = "recorded"
+    ai_generated: bool = False
 
     @model_validator(mode="after")
     def _check_range(self) -> VideoClipItem:
@@ -64,6 +66,9 @@ class AudioTrack(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     voiceover_asset_id: uuid.UUID | None = None
+    voiceover_source: Literal["none", "recorded", "tts"] = "none"
+    tts_user_confirmed: bool = False
+    voice_clone_detected: bool = False
     music_asset_id: uuid.UUID | None = None
     ducking_enabled: bool = True
     ducking_db: float = Field(default=-12.0, ge=-30.0, le=0.0)
@@ -112,6 +117,34 @@ class EdlStateResponse(BaseModel):
     project_id: uuid.UUID
     edl_version: int
     edl: EdlDocument
+
+
+class ProjectCreateBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(..., min_length=1, max_length=120)
+    edl: EdlDocument = Field(default_factory=EdlDocument)
+
+
+class ProjectResponse(BaseModel):
+    project_id: uuid.UUID
+    business_id: uuid.UUID
+    title: str
+    status: str
+    edl_version: int
+    edl: EdlDocument
+
+
+class ProjectListItem(BaseModel):
+    project_id: uuid.UUID
+    title: str
+    status: str
+    edl_version: int
+    updated_at: str
+
+
+class ProjectListResponse(BaseModel):
+    items: list[ProjectListItem] = Field(default_factory=list)
 
 
 class EdlUpdateBody(BaseModel):

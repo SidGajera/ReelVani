@@ -20,6 +20,16 @@ class JobCreateBody(BaseModel):
     options_json: dict[str, Any] = Field(default_factory=dict)
 
 
+class JobOutputItem(BaseModel):
+    id: uuid.UUID
+    kind: str
+    variant: str | None = None
+    state: JobState
+    asset_id: uuid.UUID | None = None
+    error_code: str | None = None
+    progress_pct: int = 0
+
+
 class JobResponse(BaseModel):
     id: uuid.UUID
     business_id: uuid.UUID
@@ -31,9 +41,17 @@ class JobResponse(BaseModel):
     error_code: str | None = None
     friendly_message: str | None = None
     queue_position: int | None = None
+    outputs: list[JobOutputItem] = Field(default_factory=list)
     started_at: datetime | None = None
     finished_at: datetime | None = None
     created_at: datetime | None = None
+
+
+class DownloadAllResponse(BaseModel):
+    job_id: uuid.UUID
+    status: Literal["queued"] = "queued"
+    output_count: int
+    message: str = "Preparing your ZIP download. Your files stay private."
 
 
 class JobCancelResponse(BaseModel):

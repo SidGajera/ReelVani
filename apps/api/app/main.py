@@ -18,7 +18,9 @@ from app.routers import audio as audio_router
 from app.routers import auth as auth_router
 from app.routers import health as root_health
 from app.routers import jobs as jobs_router
+from app.routers import local_storage as local_storage_router
 from app.routers import onboarding as onboarding_router
+from app.routers import policy as policy_router
 from app.routers import projects as projects_router
 from app.routers import render as render_router
 
@@ -58,8 +60,11 @@ app.include_router(health_v1.router, prefix="/api/v1")
 app.include_router(auth_router.router)
 app.include_router(onboarding_router.router)
 app.include_router(assets_router.router)
+app.include_router(assets_router.share_router)
 app.include_router(jobs_router.router)
 app.include_router(admin_ai_router.router)
 app.include_router(projects_router.router)
+app.include_router(policy_router.router)
 app.include_router(audio_router.router)
 app.include_router(render_router.router)
+app.include_router(local_storage_router.router)

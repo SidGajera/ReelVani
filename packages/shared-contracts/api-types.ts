@@ -225,6 +225,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assets/{asset_id}/share-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a 7-day signed share link redirecting to a <=15-min storage URL */
+        post: operations["post_asset_share_link_assets__asset_id__share_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assets/{asset_id}/url": {
         parameters: {
             query?: never;
@@ -232,7 +249,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get signed GET URL (expires in 15 minutes maximum) */
+        /** Get signed GET URL (expires in 15 minutes maximum, optional Content-Disposition) */
         get: operations["get_asset_url_assets__asset_id__url_get"];
         put?: never;
         post?: never;
@@ -422,7 +439,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Poll job progress and friendly status (SSE fallback) */
+        /** Poll job progress, stage, and per-output states (SSE fallback) */
         get: operations["get_job_jobs__job_id__get"];
         put?: never;
         post?: never;
@@ -443,6 +460,23 @@ export interface paths {
         put?: never;
         /** Request cancellation between stages (keeps completed files) */
         post: operations["post_job_cancel_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/download-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue a worker-built ZIP containing all completed outputs for a job */
+        post: operations["post_job_download_all_jobs__job_id__download_all_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -552,6 +586,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List recent projects for the active business (Your Studio P1-23) */
+        get: operations["get_projects_projects_get"];
+        put?: never;
+        /** Create a draft video project with optional initial EDL JSON */
+        post: operations["post_create_project_projects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/analyze": {
         parameters: {
             query?: never;
@@ -638,6 +690,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/policy-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the latest saved Policy Shield check for a project */
+        get: operations["get_policy_check_projects__project_id__policy_check_get"];
+        put?: never;
+        /** Run Policy Shield (music licence, risky claims, blame copy, Face Lock) and save row */
+        post: operations["post_policy_check_projects__project_id__policy_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/suggestions": {
         parameters: {
             query?: never;
@@ -698,6 +768,23 @@ export interface paths {
         };
         /** Readiness check (PostgreSQL, Redis, storage) */
         get: operations["ready_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/share/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve a 7-day share link into a fresh <=15-min signed storage URL */
+        get: operations["get_share_redirect_share__token__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -823,8 +910,24 @@ export interface components {
             eq_preset: "natural" | "voice_clarity" | "warm";
             /** Music Asset Id */
             music_asset_id?: string | null;
+            /**
+             * Tts User Confirmed
+             * @default false
+             */
+            tts_user_confirmed: boolean;
+            /**
+             * Voice Clone Detected
+             * @default false
+             */
+            voice_clone_detected: boolean;
             /** Voiceover Asset Id */
             voiceover_asset_id?: string | null;
+            /**
+             * Voiceover Source
+             * @default none
+             * @enum {string}
+             */
+            voiceover_source: "none" | "recorded" | "tts";
         };
         /** BrandMemoryItem */
         BrandMemoryItem: {
@@ -1070,6 +1173,27 @@ export interface components {
              */
             status: "ok" | "error";
         };
+        /** DownloadAllResponse */
+        DownloadAllResponse: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Message
+             * @default Preparing your ZIP download. Your files stay private.
+             */
+            message: string;
+            /** Output Count */
+            output_count: number;
+            /**
+             * Status
+             * @default queued
+             * @constant
+             */
+            status: "queued";
+        };
         /** EdlDocument */
         EdlDocument: {
             audio?: components["schemas"]["AudioTrack"];
@@ -1274,6 +1398,32 @@ export interface components {
              */
             queue: "media" | "asr" | "render";
         };
+        /** JobOutputItem */
+        JobOutputItem: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Error Code */
+            error_code?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Progress Pct
+             * @default 0
+             */
+            progress_pct: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "partial" | "done" | "failed" | "cancelled";
+            /** Variant */
+            variant?: string | null;
+        };
         /** JobResponse */
         JobResponse: {
             /** Attempt */
@@ -1296,6 +1446,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Outputs */
+            outputs?: components["schemas"]["JobOutputItem"][];
             /** Progress Pct */
             progress_pct: number;
             /**
@@ -1506,6 +1658,73 @@ export interface components {
             logo_position: "top_left" | "top_right" | "bottom_left" | "bottom_right" | "none";
             tailored_for_mark?: components["schemas"]["TailoredForMark"];
         };
+        /** PolicyCheckRequestBody */
+        PolicyCheckRequestBody: {
+            /**
+             * Has Organic Proof
+             * @default false
+             */
+            has_organic_proof: boolean;
+            /** Music Licence Id */
+            music_licence_id?: string | null;
+            /** Transcript Text */
+            transcript_text?: string | null;
+        };
+        /** PolicyCheckResponse */
+        PolicyCheckResponse: {
+            /** Blocks Export */
+            blocks_export: boolean;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Findings */
+            findings: components["schemas"]["PolicyFindingResponse"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Reassurance
+             * @default Nothing posts without your approval. Easy undo anytime.
+             */
+            reassurance: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "clear" | "warn" | "block";
+        };
+        /** PolicyFindingResponse */
+        PolicyFindingResponse: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "music_licence" | "risky_claim" | "customer_blame" | "face_lock";
+            /** Code */
+            code: string;
+            /** Matched Text */
+            matched_text?: string | null;
+            /** Message */
+            message: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "warn" | "block";
+            /** Suggestion */
+            suggestion: string;
+            /** Title */
+            title: string;
+        };
         /** PresignedPartSchema */
         PresignedPartSchema: {
             /** Part Number */
@@ -1558,6 +1777,53 @@ export interface components {
              * @default
              */
             last_name: string;
+        };
+        /** ProjectCreateBody */
+        ProjectCreateBody: {
+            edl?: components["schemas"]["EdlDocument"];
+            /** Title */
+            title: string;
+        };
+        /** ProjectListItem */
+        ProjectListItem: {
+            /** Edl Version */
+            edl_version: number;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** ProjectListResponse */
+        ProjectListResponse: {
+            /** Items */
+            items?: components["schemas"]["ProjectListItem"][];
+        };
+        /** ProjectResponse */
+        ProjectResponse: {
+            /**
+             * Business Id
+             * Format: uuid
+             */
+            business_id: string;
+            edl: components["schemas"]["EdlDocument"];
+            /** Edl Version */
+            edl_version: number;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /** ProviderStatusItem */
         ProviderStatusItem: {
@@ -1681,6 +1947,26 @@ export interface components {
             max_cost_micro_per_call: number;
             /** Provider Order */
             provider_order: ("openai" | "gemini" | "claude")[];
+        };
+        /** ShareLinkResponse */
+        ShareLinkResponse: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Expires In Seconds
+             * @default 604800
+             */
+            expires_in_seconds: number;
+            /**
+             * Reassurance
+             * @default Nothing posts without your approval. Easy undo anytime.
+             */
+            reassurance: string;
+            /** Share Url */
+            share_url: string;
         };
         /** SignedAssetUrlResponse */
         SignedAssetUrlResponse: {
@@ -1893,6 +2179,11 @@ export interface components {
         };
         /** VideoClipItem */
         VideoClipItem: {
+            /**
+             * Ai Generated
+             * @default false
+             */
+            ai_generated: boolean;
             /** Crop Keyframes */
             crop_keyframes?: components["schemas"]["CropKeyframe"][];
             /** Id */
@@ -1906,6 +2197,12 @@ export interface components {
              * Format: uuid
              */
             source_asset_id: string;
+            /**
+             * Source Origin
+             * @default recorded
+             * @enum {string}
+             */
+            source_origin: "recorded" | "imported" | "ai_generated";
             /**
              * Speed
              * @default 1
@@ -2358,9 +2655,45 @@ export interface operations {
             };
         };
     };
-    get_asset_url_assets__asset_id__url_get: {
+    post_asset_share_link_assets__asset_id__share_link_post: {
         parameters: {
             query?: never;
+            header?: {
+                "X-Business-Id"?: string | null;
+                Authorization?: string | null;
+            };
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_asset_url_assets__asset_id__url_get: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
             header?: {
                 "X-Business-Id"?: string | null;
                 Authorization?: string | null;
@@ -2887,6 +3220,40 @@ export interface operations {
             };
         };
     };
+    post_job_download_all_jobs__job_id__download_all_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Business-Id"?: string | null;
+                Authorization?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadAllResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_job_events_jobs__job_id__events_get: {
         parameters: {
             query?: never;
@@ -3092,6 +3459,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MusicPolicyCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_projects_projects_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                "X-Business-Id"?: string | null;
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_create_project_projects_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Business-Id"?: string | null;
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCreateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3323,6 +3760,78 @@ export interface operations {
             };
         };
     };
+    get_policy_check_projects__project_id__policy_check_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Business-Id"?: string | null;
+                Authorization?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_policy_check_projects__project_id__policy_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Business-Id"?: string | null;
+                Authorization?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyCheckRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_suggestions_projects__project_id__suggestions_get: {
         parameters: {
             query?: never;
@@ -3455,6 +3964,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+        };
+    };
+    get_share_redirect_share__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Redirect to short-lived signed media URL */
+            307: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

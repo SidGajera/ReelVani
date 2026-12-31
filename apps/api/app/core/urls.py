@@ -18,3 +18,13 @@ def api_url(path: str = "/") -> str:
 
 def admin_url(path: str = "/") -> str:
     return f"{get_settings().admin_url.rstrip('/')}/{path.lstrip('/')}"
+
+
+def local_transfer_url(direction: str, token: str) -> str:
+    """Build signed local-dev storage transfer URL (used only when STORAGE_DRIVER=local)."""
+    return f"{get_settings().api_public_url.rstrip('/')}/local-storage/{direction}/{token}"
+
+
+def share_link_url(token: str) -> str:
+    """Build 7-day revocable share redirect URL (mints fresh <=15 min storage URL per view)."""
+    return f"{get_settings().api_public_url.rstrip('/')}/share/{token}"

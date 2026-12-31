@@ -69,6 +69,9 @@ class FakeOnboardingSession:
         else:
             raise AssertionError(f"Unexpected model: {type(obj)}")
 
+    async def flush(self) -> None:
+        pass
+
     async def commit(self) -> None:
         pass
 

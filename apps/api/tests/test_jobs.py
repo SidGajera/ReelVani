@@ -15,7 +15,7 @@ from app.core.errors import AppError
 from app.core.redis import get_redis
 from app.core.security import create_access_token
 from app.db.models.business import Business, BusinessMember
-from app.db.models.jobs import OutboxEvent, RenderJob
+from app.db.models.jobs import OutboxEvent, RenderJob, RenderOutput
 from app.db.models.user import User
 from app.db.session import get_async_db
 from app.main import app
@@ -85,6 +85,8 @@ class _FakeJobsDb:
             rows = list(self.members)
         elif entity is RenderJob:
             rows = list(self.jobs)
+        elif entity is RenderOutput:
+            rows = []
         else:
             raise AssertionError(f"Unexpected entity: {entity}")
 

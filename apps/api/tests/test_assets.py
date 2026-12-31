@@ -43,7 +43,13 @@ class _FakeStorage:
         _ = content_type
         return f"https://storage.local/{key}?put=1&exp={expires_in}"
 
-    def presign_get_object(self, key: str, expires_in: int) -> str:
+    def presign_get_object(
+        self,
+        key: str,
+        expires_in: int,
+        download_filename: str | None = None,
+    ) -> str:
+        _ = download_filename
         self.signed_gets.append((key, expires_in))
         return f"https://storage.local/{key}?get=1&exp={expires_in}"
 

@@ -83,6 +83,9 @@ class FakeAsyncSession:
         else:
             raise AssertionError(f"Unsupported model in FakeAsyncSession: {type(obj)}")
 
+    async def flush(self) -> None:
+        pass
+
     async def commit(self) -> None:
         self.commits += 1
 

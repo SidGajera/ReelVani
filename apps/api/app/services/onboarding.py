@@ -127,6 +127,7 @@ async def create_business(
         updated_at=ts,
     )
     db.add(business)
+    await db.flush()
     db.add(
         BusinessMember(
             business_id=biz_id,

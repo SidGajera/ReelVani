@@ -77,6 +77,9 @@ class _FakeRenderDb:
         elif isinstance(obj, AuditLog):
             self.audit.append(obj)
 
+    async def flush(self) -> None:
+        pass
+
     async def commit(self) -> None:
         pass
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from app.ai.gateway import AiGateway
 from app.ai.schemas import BusinessAiContext
@@ -14,14 +14,20 @@ from app.schemas.edl import (
     EdlStateResponse,
     EdlUpdateBody,
     InstructionPreviewResponse,
+    ProjectCreateBody,
+    ProjectListItem,
+    ProjectListResponse,
+    ProjectResponse,
     SuggestionsResponse,
     TypedInstructionBody,
 )
 from app.services.editor import (
     apply_project_suggestion,
+    create_project,
     enqueue_project_analysis,
     get_project_edl,
     get_project_suggestions,
+    list_projects,
     preview_typed_instruction,
     save_project_edl,
 )
@@ -31,6 +37,56 @@ router = APIRouter(prefix="/projects", tags=["editor"])
 
 def get_ai_gateway() -> AiGateway:
     return AiGateway()
+
+
+@router.get(
+    "",
+    response_model=ProjectListResponse,
+    summary="List recent projects for the active business (Your Studio P1-23)",
+)
+async def get_projects(
+    limit: int = Query(default=20, ge=1, le=50),
+    ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
+) -> ProjectListResponse:
+    rows = await list_projects(ctx.db, business_id=ctx.business_id, limit=limit)
+    return ProjectListResponse(
+        items=[
+            ProjectListItem(
+                project_id=r.id,
+                title=r.title,
+                status=r.status,
+                edl_version=r.edl_version,
+                updated_at=r.updated_at.isoformat(),
+            )
+            for r in rows
+        ]
+    )
+
+
+@router.post(
+    "",
+    response_model=ProjectResponse,
+    status_code=201,
+    summary="Create a draft video project with optional initial EDL JSON",
+)
+async def post_create_project(
+    body: ProjectCreateBody,
+    ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
+) -> ProjectResponse:
+    proj, edl = await create_project(
+        ctx.db,
+        business_id=ctx.business_id,
+        title=body.title,
+        edl=body.edl,
+    )
+    return ProjectResponse(
+        project_id=proj.id,
+        business_id=proj.business_id,
+        title=proj.title,
+        status=proj.status,
+        edl_version=proj.edl_version,
+        edl=edl,
+    )
 
 
 @router.get("/{project_id}/edl", response_model=EdlStateResponse, summary="Get project EDL JSON")

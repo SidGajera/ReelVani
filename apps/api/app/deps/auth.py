@@ -82,6 +82,10 @@ async def get_current_business(
     except ValueError as exc:
         raise AppError(404, "business_not_found", "Business not found.") from exc
 
+    # Set transaction-scoped app.business_id FIRST so RLS permits querying business_members
+    # for the candidate business_id; non-members still fail immediately with 404.
+    await set_business_context(db, business_id)
+
     membership = (
         await db.scalars(
             select(BusinessMember).where(
@@ -93,5 +97,4 @@ async def get_current_business(
     if membership is None:
         raise AppError(404, "business_not_found", "Business not found.")
 
-    await set_business_context(db, business_id)
     return BusinessContext(user=user, business_id=business_id, role=membership.role, db=db)

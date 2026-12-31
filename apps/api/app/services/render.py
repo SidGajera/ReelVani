@@ -284,6 +284,7 @@ async def create_generate_job(
         updated_at=ts,
     )
     db.add(job)
+    await db.flush()
     for out_row in output_rows:
         db.add(out_row)
 

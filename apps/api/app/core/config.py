@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     db_pool_timeout: int = Field(default=30, ge=1, le=120)
 
     # Redis queue and cache pool
-    redis_url: str = "redis://localhost:6379/0"
+    redis_url: str = "redis://127.0.0.1:6379/0"
     redis_max_connections: int = Field(default=50, ge=1, le=1000)
     redis_socket_timeout_seconds: float = Field(default=2.0, gt=0.1, le=30.0)
 

@@ -1,0 +1,104 @@
+{
+  "version": "1.0",
+  "rules": [
+    {
+      "id": "health_cure_severe",
+      "category": "risky_claim",
+      "severity": "block",
+      "title": "Disease cure claim needs removal",
+      "message": "Avoid claiming a product cures serious disease without medical approval.",
+      "suggestion": "Describe taste, ingredients, or daily use instead of disease cures.",
+      "patterns": [
+        "\\bcure(?:s|d|ing)?\\s+(?:cancer|diabetes|heart\\s+disease|thyroid|asthma|bp|blood\\s+pressure)\\b",
+        "\\btreat(?:s|ed)?\\s+(?:cancer|diabetes)\\b",
+        "कैंसर\\s*(?:ठीक|खत्म|इलाज)",
+        "मधुमेह\\s*(?:ठीक|खत्म|इलाज)",
+        "बीमारी\\s*जड़\\s*से\\s*(?:खत्म|ठीक)",
+        "કેન્સર\\s*(?:મટાડે|દૂર|સારવાર)",
+        "ડાયાબિટીસ\\s*(?:મટાડે|દૂર|સારવાર)",
+        "રોગ\\s*જડથી\\s*(?:મટાડે|દૂર)"
+      ]
+    },
+    {
+      "id": "health_cure_general",
+      "category": "risky_claim",
+      "severity": "warn",
+      "title": "Health claim should be softened",
+      "message": "Health cure phrasing can trigger platform rejections. Share honest product details instead.",
+      "suggestion": "Say 'traditionally used for' or focus on freshness and purity.",
+      "patterns": [
+        "\\bmiracle\\s+cure\\b",
+        "\\bpermanent\\s+cure\\b",
+        "\\bcures?\\s+everything\\b",
+        "\\bmedical\\s+cure\\b",
+        "चमत्कारी\\s*इलाज",
+        "पक्का\\s*इलाज",
+        "हर\\s*बीमारी\\s*का\\s*इलाज",
+        "ચમત્કારી\\s*ઈલાજ",
+        "પાક્કો\\s*ઈલાજ",
+        "બધા\\s*રોગ\\s*મટાડે"
+      ]
+    },
+    {
+      "id": "guaranteed_result",
+      "category": "risky_claim",
+      "severity": "warn",
+      "title": "Guaranteed result claim",
+      "message": "Guaranteed outcomes are hard to substantiate and may reduce ad reach.",
+      "suggestion": "Share what customers typically love rather than promising a fixed result.",
+      "patterns": [
+        "\\b100%\\s*guaranteed\\b",
+        "\\bguaranteed\\s+results?\\b",
+        "\\binstant\\s+results?\\s+guaranteed\\b",
+        "100%\\s*गारंटी",
+        "पक्का\\s*नतीजा",
+        "गारंटीड\\s*फायदा",
+        "100%\\s*ગેરંટી",
+        "પાક્કું\\s*પરિણામ",
+        "ગેરંટીથી\\s*ફાયદો"
+      ]
+    },
+    {
+      "id": "unproven_organic_claim",
+      "category": "risky_claim",
+      "severity": "warn",
+      "requires_proof_flag": "has_organic_proof",
+      "title": "Organic or chemical-free claim without proof",
+      "message": "Claims like '100% organic' or 'chemical free' should match a valid certificate.",
+      "suggestion": "Attach proof or describe sourcing plainly (for example, 'farm fresh' or 'cold-pressed').",
+      "patterns": [
+        "\\b100%\\s*organic\\b",
+        "\\bcertified\\s+organic\\b",
+        "\\bchemical[-\\s]*free\\b",
+        "100%\\s*ऑर्गेनिक",
+        "100%\\s*जैविक",
+        "केमिकल\\s*फ्री",
+        "100%\\s*ઓર્ગેનિક",
+        "100%\\s*સજીવ",
+        "કેમિકલ\\s*ફ્રી"
+      ]
+    },
+    {
+      "id": "customer_blame",
+      "category": "customer_blame",
+      "severity": "warn",
+      "title": "Avoid customer-blame wording",
+      "message": "This phrase sounds like it blames the customer. Keep your brand voice warm and helpful.",
+      "suggestion": "Rewrite as a friendly tip or offer quick help instead.",
+      "patterns": [
+        "\\byour\\s+fault\\b",
+        "\\byou\\s+messed\\s+up\\b",
+        "\\byou\\s+didn['’]t\\s+follow\\b",
+        "\\bdon['’]t\\s+blame\\s+us\\b",
+        "\\byou\\s+broke\\s+it\\b",
+        "\\bcustomers?\\s+always\\s+ruin\\b",
+        "आपकी\\s*गलती",
+        "आपने\\s*खराब\\s*किया",
+        "हमारी\\s*गलती\\s*नहीं",
+        "તમારી\\s*ભૂલ",
+        "તમે\\s*બગાડ્યું",
+        "અમારી\\s*ભૂલ\\s*નથી"
+      ]
+    }
+  ]
+}
