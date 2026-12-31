@@ -28,7 +28,7 @@ ThemeData buildAppTheme() {
       labelLarge: AppTypeScale.label,
       bodySmall: AppTypeScale.caption,
     ),
-    cardTheme: CardTheme(
+    cardTheme: CardThemeData(
       color: AppColors.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(

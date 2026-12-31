@@ -9,6 +9,10 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    buildFeatures {
+        resValues = true
+    }
+
     defaultConfig {
         // Ask the owner before ever changing applicationId.
         applicationId = "com.gajera.reelvani"

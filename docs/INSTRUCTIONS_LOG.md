@@ -1417,7 +1417,13 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
 
 ### Entry 79: Commit/push Flutter scaffold, verify toolchain, generate Dart client, analyze/test/build APK
 - **Date**: `2026-12-31 16:22:38 +0530`
-- **Status**: In progress
+- **Status**: Partial (`6134884` pushed; Dart client generated exit `0`, `gen-l10n` OK, `flutter analyze` `No issues found!`, `flutter test` `15/15` passed; `flutter build apk --debug --flavor dev` hit Kotlin `1.6` plugin error after installing NDK `28.2.13676358` & SDK `36`)
+
+### Entry 80: Push current mobile/dart_client work
+- **Date**: `2026-12-31 17:20:42 +0530`
+- **Status**: Done
+- **Instruction (verbatim)**:
+  > Push
 - **Instruction (verbatim)**:
   > Do not start F1. First commit the current work on wip/uncommitted-work and push, after checking that no secrets are staged.
   > Flutter and Android Studio are now installed. Run flutter doctor, install openapi-generator-cli, run flutter create --platforms=android . without losing our files, generate the Dart client, then run flutter gen-l10n, flutter analyze, flutter test and flutter build apk --debug --flavor dev. Fix failures only. Report each command's real output.

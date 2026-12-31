@@ -1,5 +1,13 @@
 # WORK LOG (newest first, never delete entries)
 
+## 2026-12-31: Entry 79/80 Generated Dart client, ran Flutter analyze/test (15/15), and pushed
+- Committed & pushed scaffold (`6134884`, zero secrets staged).
+- `flutter doctor -v`: Flutter `3.44.5` stable / Dart `3.12.2`; Android SDK `35.0.1` missing `cmdline-tools` + licenses accepted dynamically during Gradle build (NDK `28.2.13676358` + SDK `36` installed).
+- Installed `openapi-generator-cli 7.29.0`; generated `packages/dart_client` (`build_runner`: `248` outputs, exit `0`).
+- Ran `flutter create --platforms=android --org com.gajera --project-name reelvani_mobile .` preserving all custom files; fixed `intl: ^0.20.2`, `package:flutter_lints/flutter.yaml`, `CardThemeData`, unused import, `force_update_test.dart` (`FakeAsync` split), and `buildFeatures { resValues = true }`.
+- Verified: `flutter gen-l10n` exit `0`; `flutter analyze` **`No issues found! (33.9s)`**; `flutter test --update-goldens` + `flutter test` **`15/15 All tests passed!`**.
+- `flutter build apk --debug --flavor dev`: switched to JDK 24 (`C:\Program Files\Java\jdk-24`, Android Studio JBR missing `management.dll`), Gradle 9.1.0 + NDK `28.2.13676358` + SDK `36` configured; hit `e: Language version 1.6 is no longer supported; use version 2.0 or greater instead` during plugin Kotlin compile (task still wrapping up when `Push` arrived; plugin upgrade follow-up noted).
+
 ## 2026-12-31: Entry 78 Flutter customer app scaffold in apps/mobile + Dart client generator + CI
 - Audited `packages/shared-contracts/openapi.json` (`96 paths`): confirmed `/v1/app/config`, `AppConfigResponse`, `ErrorCode`, `ApiErrorResponse`, and all referenced endpoints exist.
 - Added `scripts/gen_dart_client.sh`, `packages/dart_client/` placeholder, and updated `.github/workflows/ci.yml` (`dart-client` drift gate + `mobile` job running `flutter analyze`, `flutter test`, `flutter build apk --debug`).

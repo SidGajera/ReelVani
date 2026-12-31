@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,10 +59,9 @@ void main() {
     expect(isVersionBelowMinimum('1.2.0', '1.1.9'), isFalse);
   });
 
-  testWidgets('426 response triggers ForceUpdateScreen with Play button', (tester) async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-
+  test('426 response maps to updateRequired and triggers onForceUpdate callback', () async {
+    String? seenUrl;
+    String? seenMsg;
     final client = ApiClient(
       baseUrl: 'https://api.example.com',
       appVersion: '0.1.0',
@@ -71,10 +69,8 @@ void main() {
       secureStorage: const _FakeStorage(),
       httpClientAdapter: _Fake426Adapter(),
       onForceUpdate: (url, msg) {
-        container.read(forceUpdateProvider.notifier).requireUpdate(
-              updateUrl: url,
-              message: msg,
-            );
+        seenUrl = url;
+        seenMsg = msg;
       },
     );
 
@@ -82,6 +78,17 @@ void main() {
       client.get<Map<String, dynamic>>('/v1/app/config'),
       throwsA(isA<MappedApiError>().having((e) => e.kind, 'kind', AppErrorKind.updateRequired)),
     );
+    expect(seenUrl, contains('com.gajera.reelvani'));
+    expect(seenMsg, isNotNull);
+  });
+
+  testWidgets('ForceUpdateNotifier renders blocking ForceUpdateScreen with Play button', (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(forceUpdateProvider.notifier).requireUpdate(
+          updateUrl: 'https://play.google.com/store/apps/details?id=com.gajera.reelvani',
+          message: 'Please update from Google Play.',
+        );
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -89,7 +96,8 @@ void main() {
         child: const ReelVaniApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Please update ReelVani'), findsOneWidget);
     expect(find.text('Update on Google Play'), findsOneWidget);

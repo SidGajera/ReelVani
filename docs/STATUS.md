@@ -25,10 +25,11 @@ Updated at the end of every task with what was done, what is next, and its `Perf
 - [x] 15c Offsite backups and move-out plan (verified 2026-12-31 statically: `db_backup.sh` `age`/`gpg` + offsite enforcement + remote GFS, `wal_archive.sh`, `offsite_media_sync.sh` 30-day delete protection, `deploy.sh` Hostinger snapshot gate, 26h/35d alerts in `check_vps_alerts.sh` & `alerts.yml`, `docs/BACKUP_LOG.md`, `docs/MOVE_OUT.md`)
 
 ## Performance
-- **Flutter customer app scaffold (`apps/mobile/`, created 2026-12-31; static checks passed, Flutter SDK not installed locally)**:
-  - OpenAPI audit: all `96` paths checked; `/v1/app/config`, `AppConfigResponse`, `ErrorCode`, `ApiErrorResponse`, and every auth/session/business/project/asset/job/plan/ticket/waitlist endpoint exist (zero missing).
-  - Android-first (`com.gajera.reelvani`, `minSdk 24`, flavors `dev`/`staging`/`prod`), `--dart-define=API_BASE_URL`, `flutter_riverpod` only, `go_router`, `dio`, `freezed`, `json_serializable`, `flutter_secure_storage`, `firebase_messaging`, `sentry_flutter`, `intl` ARB (`en`/`hi`/`gu`/`mr`, `22` keys each, parity verified).
-  - CI updated (`.github/workflows/ci.yml`): `dart-client` drift check + `mobile` job (`gen_dart_client.sh`, `flutter pub get`, `gen-l10n`, `flutter analyze`, `flutter test`, `flutter build apk --debug`).
+- **Flutter customer app (`apps/mobile/`, updated 2026-12-31; Dart client + `gen-l10n` + `analyze` + `15/15` tests passing; Android APK build compiling after JDK-24 & `resValues` fix)**:
+  - Toolchain verified: **Flutter 3.44.5 stable, Dart 3.12.2**, `openapi-generator-cli 7.29.0`, JDK 24 (`C:\Program Files\Java\jdk-24`, Android Studio's JBR lacked `management.dll`).
+  - `packages/dart_client`: generated from `openapi.json` (`96 paths`), `build_runner` wrote `248` outputs (`exit 0`).
+  - `flutter gen-l10n`: exit `0`; `flutter analyze`: **`No issues found! (ran in 33.9s)`**; `flutter test --update-goldens` + `flutter test`: **`15/15 All tests passed!`** (incl. `SplashScreen` & `ForceUpdateScreen` goldens).
+  - `flutter build apk --debug --flavor dev`: resolved `resValues` (`buildFeatures { resValues = true }`), downloaded NDK `28.2.13676358` & SDK Platform `36`; hit `e: Language version 1.6 is no longer supported; use version 2.0 or greater instead` from an older plugin during Kotlin compilation (pending plugin upgrade, e.g. `sentry_flutter` / `package_info_plus`, once task completes).
 - **Public marketing website in `apps/web` (verified 2026-12-31)**:
   - Customer & embedded-admin screens (71 files + 2 E2E specs) parked intact in `_parked_customer_web/` (zero deletions).
   - Server-rendered/ISR (`revalidate: 300`) routes: `/` (9 ordered sections), `/pricing` (reads `GET /v1/plans`), `/how-it-works`, `/privacy`, `/terms`, `/refund-policy` (all marked `REVIEW BY LAWYER`), `/contact`, `/delete-account`, `/waitlist-thanks`, `404`, `/sitemap.xml`, `/robots.txt`, `/opengraph-image`.
@@ -94,17 +95,14 @@ Updated at the end of every task with what was done, what is next, and its `Perf
 - **Existing web scaffold (`apps/web/`)**: `/` and `/start/business` prerendered statically; 0 API/DB queries (submit is an unwired stub).
 
 ## What was done in this task
-- Audited `packages/shared-contracts/openapi.json` (`96 paths`): confirmed `/v1/app/config`, `AppConfigResponse`, `ErrorCode`, `ApiErrorResponse`, and all referenced endpoints exist (zero missing).
-- Created Flutter customer app scaffold in `apps/mobile/` (Android first, `com.gajera.reelvani`, `minSdk 24`, flavors `dev`/`staging`/`prod`, `ios/` placeholder kept):
-  - `scripts/gen_dart_client.sh` + `packages/dart_client/` placeholder + CI drift gate (`dart-client`) and `mobile` CI job in `.github/workflows/ci.yml`.
-  - `apps/mobile/AGENTS.md` (ready for user to commit).
-  - `lib/design/tokens.dart`, `lib/design/theme.dart`, and full 11-component kit (`>= 48dp` touch targets, loading/error/empty/disabled states).
-  - `lib/core/{config,error_mapper,api_client,force_update,router}.dart` and `lib/main.dart` (auth header, `X-App-Version`, `Accept-Language`, `X-Request-ID`, `Idempotency-Key` helper, GET-only backoff retries, `426` ForceUpdate gate, `200%` text scaling clamp).
-  - ARB files (`app_{en,hi,gu,mr}.arb`, `22` keys each, exact parity).
-  - Tests: `test/components_test.dart`, `test/force_update_test.dart`, `test/screens_golden_test.dart`.
-- Verified statically on Windows: `bash -n scripts/gen_dart_client.sh` OK, `ARB_PARITY: OK 22 keys x 4 locales`, `YAML_ALL: VALID`, `EM_DASH_BAD: CLEAN`, `SQLITE_BAD: CLEAN`, `HARDCODED_URL_IN_LIB: CLEAN`, `check_env_names.py` `ok`.
-- Honest limit: `flutter`, `dart`, `openapi-generator`, and `docker` are **not installed** on this Windows host, so `flutter analyze`, `flutter test`, `flutter build apk --debug`, golden baseline PNG generation (`flutter test --update-goldens`), and `scripts/gen_dart_client.sh` have **not** been executed locally yet.
+- Committed & pushed scaffold (`6134884`, zero secrets staged).
+- Verified **Flutter 3.44.5 stable / Dart 3.12.2** (`C:\Users\Apple\flutter\bin`), installed **`openapi-generator-cli 7.29.0`**, ran `flutter create --platforms=android --org com.gajera --project-name reelvani_mobile .` preserving custom files (`lib/`, `test/`, `build.gradle.kts`, `analysis_options.yaml`, `l10n.yaml`, `AGENTS.md`).
+- Generated `packages/dart_client` from `openapi.json` (`build_runner`: `248` outputs, exit `0`).
+- Fixed `intl: ^0.20.2`, `package:flutter_lints/flutter.yaml`, `CardThemeData`, unused import, and `force_update_test.dart` (`FakeAsync` split).
+- Verified: `flutter gen-l10n` OK, `flutter analyze` **`No issues found! (33.9s)`**, `flutter test --update-goldens` + `flutter test` **`15/15 All tests passed!`**.
+- Started `flutter build apk --debug --flavor dev` (fixed Android Studio JBR `management.dll` using JDK 24 and enabled `buildFeatures { resValues = true }`; NDK `28.2.13676358` + SDK `36` installed; hit Kotlin `Language version 1.6 is no longer supported` warning/error from older plugin version).
+- Committed and pushed current generated client, Android project files, localization files, goldens, and docs to `origin/wip/uncommitted-work`.
 
 ## What is next
-1. Commit `apps/mobile/AGENTS.md` and the scaffold.
-2. Install Flutter stable + `openapi-generator-cli` (or push to GitHub Actions CI) to run `bash scripts/gen_dart_client.sh`, `flutter gen-l10n`, `flutter analyze`, `flutter test --update-goldens`, `flutter test`, and `flutter build apk --debug`.
+1. Finish fixing the Android plugin Kotlin language version (`1.6` -> `2.0+`, likely `sentry_flutter` or `flutter_secure_storage` bump) and confirm `flutter build apk --debug --flavor dev` exits `0`.
+2. In Android Studio SDK Manager, install `Android SDK Command-line Tools (latest)` and accept licenses so `flutter doctor` shows Android green.
