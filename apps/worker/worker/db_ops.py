@@ -294,3 +294,41 @@ async def persist_render_output_result(
         res.error_code,
     )
     return asset_id
+
+
+async def update_asset_verification(
+    conn: asyncpg.Connection,
+    *,
+    business_id: str,
+    asset_id: str,
+    status: str,
+    actual_bytes: int | None = None,
+    width: int | None = None,
+    height: int | None = None,
+    duration_ms: int | None = None,
+    sha256: str | None = None,
+) -> None:
+    """Persist asset verification status (ready/rejected) and probed metadata under RLS."""
+    if status not in ("ready", "rejected"):
+        raise ValueError(f"Invalid asset verification status: {status}")
+    await conn.execute(
+        """
+        UPDATE assets
+        SET status = $3,
+            bytes = COALESCE($4, bytes),
+            width = COALESCE($5, width),
+            height = COALESCE($6, height),
+            duration_ms = COALESCE($7, duration_ms),
+            sha256 = COALESCE($8, sha256),
+            updated_at = now()
+        WHERE id = $1::uuid AND business_id = $2::uuid
+        """,
+        asset_id,
+        business_id,
+        status,
+        actual_bytes,
+        width,
+        height,
+        duration_ms,
+        sha256,
+    )

@@ -4,7 +4,14 @@ All FFmpeg / ffprobe calls use arg lists ONLY (never shell=True).
 """
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import json
+import shutil
+import tempfile
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
 
 MAX_VIDEO_BYTES = 500 * 1024 * 1024
 MAX_VIDEO_DURATION_MS = 180_000
@@ -167,6 +174,205 @@ def build_waveform_args(input_path: str, output_path: str) -> list[str]:
         "-f", "f32le",
         output_path,
     ]
+
+
+@dataclass(frozen=True)
+class AssetInspectionResult:
+    status: str  # "ready" or "rejected"
+    reason: str | None = None
+    actual_bytes: int = 0
+    width: int | None = None
+    height: int | None = None
+    duration_ms: int | None = None
+    sha256: str | None = None
+
+
+class AssetStorage(Protocol):
+    async def download_to_path(self, storage_key: str, dest: Path) -> None: ...
+
+
+def _compute_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        while chunk := fh.read(1024 * 1024):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+async def _run_ffprobe(path: Path, timeout_seconds: float = 20.0) -> dict[str, object]:
+    ffprobe_bin = shutil.which("ffprobe")
+    if ffprobe_bin is None:
+        raise RuntimeError("ffprobe_missing")
+    args = build_ffprobe_args(str(path))
+    args[0] = ffprobe_bin
+    proc = await asyncio.create_subprocess_exec(
+        *args,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        stdout_b, _stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout_seconds)
+    except TimeoutError:
+        proc.kill()
+        await proc.wait()
+        raise RuntimeError("ffprobe_timeout") from None
+    if proc.returncode != 0:
+        raise RuntimeError("ffprobe_failed")
+    data = json.loads(stdout_b.decode("utf-8", errors="ignore"))
+    if not isinstance(data, dict):
+        raise RuntimeError("ffprobe_invalid_json")
+    return data
+
+
+async def verify_asset_file(
+    path: Path,
+    *,
+    kind: str,
+    declared_mime: str,
+    declared_bytes: int | None = None,
+) -> AssetInspectionResult:
+    """Minimal real verification: size, magic bytes, and ffprobe (no thumbnails/analysis).
+
+    Never returns status='ready' unless every applicable check passes.
+    """
+    if not path.exists():
+        return AssetInspectionResult(status="rejected", reason="missing_file")
+
+    actual_bytes = path.stat().st_size
+    if actual_bytes <= 0:
+        return AssetInspectionResult(status="rejected", reason="empty_file", actual_bytes=0)
+    if declared_bytes is not None and declared_bytes > 0 and actual_bytes != declared_bytes:
+        return AssetInspectionResult(
+            status="rejected",
+            reason="size_mismatch",
+            actual_bytes=actual_bytes,
+        )
+
+    with path.open("rb") as fh:
+        header = fh.read(64)
+
+    basic = verify_uploaded_bytes(
+        kind=kind,
+        declared_mime=declared_mime,
+        actual_bytes=actual_bytes,
+        header=header,
+    )
+    if basic.status != "ready":
+        return AssetInspectionResult(status="rejected", reason=basic.reason, actual_bytes=actual_bytes)
+
+    width: int | None = None
+    height: int | None = None
+    duration_ms: int | None = None
+
+    if kind in ("source_video", "audio"):
+        try:
+            probe = await _run_ffprobe(path)
+        except Exception as exc:  # noqa: BLE001
+            return AssetInspectionResult(
+                status="rejected",
+                reason=str(exc) or "ffprobe_failed",
+                actual_bytes=actual_bytes,
+            )
+
+        streams = probe.get("streams")
+        fmt = probe.get("format")
+        if not isinstance(streams, list) or not streams:
+            return AssetInspectionResult(
+                status="rejected",
+                reason="no_streams",
+                actual_bytes=actual_bytes,
+            )
+
+        if kind == "source_video":
+            v_stream = next(
+                (s for s in streams if isinstance(s, dict) and s.get("codec_type") == "video"),
+                None,
+            )
+            if v_stream is None:
+                return AssetInspectionResult(
+                    status="rejected",
+                    reason="no_video_stream",
+                    actual_bytes=actual_bytes,
+                )
+            raw_w = v_stream.get("width")
+            raw_h = v_stream.get("height")
+            width = int(raw_w) if isinstance(raw_w, (int, float)) else 0
+            height = int(raw_h) if isinstance(raw_h, (int, float)) else 0
+            if width <= 0 or height <= 0:
+                return AssetInspectionResult(
+                    status="rejected",
+                    reason="invalid_dimensions",
+                    actual_bytes=actual_bytes,
+                )
+
+        if isinstance(fmt, dict) and fmt.get("duration") is not None:
+            try:
+                dur_s = float(str(fmt["duration"]))
+            except ValueError:
+                return AssetInspectionResult(
+                    status="rejected",
+                    reason="invalid_duration",
+                    actual_bytes=actual_bytes,
+                )
+            if dur_s <= 0:
+                return AssetInspectionResult(
+                    status="rejected",
+                    reason="invalid_duration",
+                    actual_bytes=actual_bytes,
+                )
+            duration_ms = int(round(dur_s * 1000))
+            if kind == "source_video" and duration_ms > MAX_VIDEO_DURATION_MS:
+                return AssetInspectionResult(
+                    status="rejected",
+                    reason="video_too_long",
+                    actual_bytes=actual_bytes,
+                    duration_ms=duration_ms,
+                )
+        elif kind == "source_video":
+            return AssetInspectionResult(
+                status="rejected",
+                reason="missing_duration",
+                actual_bytes=actual_bytes,
+            )
+
+    digest = await asyncio.to_thread(_compute_sha256, path)
+    return AssetInspectionResult(
+        status="ready",
+        actual_bytes=actual_bytes,
+        width=width,
+        height=height,
+        duration_ms=duration_ms,
+        sha256=digest,
+    )
+
+
+async def handle_verify_asset_upload(
+    *,
+    asset_id: str,
+    storage_key: str,
+    kind: str,
+    declared_mime: str,
+    declared_bytes: int | None,
+    storage: AssetStorage,
+    scratch_root: Path | None = None,
+) -> AssetInspectionResult:
+    """Download object to scratch, run size/magic/ffprobe checks, always clean scratch."""
+    base_dir = scratch_root or Path(tempfile.gettempdir())
+    scratch_dir = base_dir / f"reelvani-verify-{asset_id}"
+    scratch_dir.mkdir(parents=True, exist_ok=True)
+    dest = scratch_dir / f"upload{Path(storage_key).suffix or '.bin'}"
+    try:
+        await storage.download_to_path(storage_key, dest)
+        return await verify_asset_file(
+            dest,
+            kind=kind,
+            declared_mime=declared_mime,
+            declared_bytes=declared_bytes,
+        )
+    except Exception:  # noqa: BLE001
+        return AssetInspectionResult(status="rejected", reason="download_or_inspect_failed")
+    finally:
+        shutil.rmtree(scratch_dir, ignore_errors=True)
 
 
 def build_image_variant_specs(business_id: str, asset_id: str, digest12: str) -> list[VariantSpec]:

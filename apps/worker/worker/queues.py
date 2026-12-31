@@ -49,7 +49,7 @@ def load_worker_config() -> WorkerConfig:
 
     load_worker_env()
     return WorkerConfig(
-        redis_url=os.environ.get("REDIS_URL", "redis://localhost:6379/0"),
+        redis_url=os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0"),
         worker_database_url=os.environ.get("WORKER_DATABASE_URL", ""),
         max_jobs_per_business=int(os.environ.get("WORKER_MAX_JOBS_PER_BUSINESS", "2")),
         global_max_running_jobs=int(os.environ.get("WORKER_GLOBAL_MAX_RUNNING_JOBS", "20")),

@@ -1008,6 +1008,37 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   - Confirmed `.env` is untracked and working tree is clean.
   - Logged Entry 52 in `docs/INSTRUCTIONS_LOG.md` and pushed branch `wip/uncommitted-work` (`49fb8d6`, `ef70d1e`, `f561afe`, `1856290`, plus this log commit) to `origin/wip/uncommitted-work`.
 
+### Entry 53: Live HTTP-only E2E Generate proof (no test shortcuts)
+- **Date**: `2026-12-31 10:09:57 +0530`
+- **Status**: Done (real HTTP sign-in -> business -> upload -> project -> Generate -> poll -> MP4 download -> ffprobe passed; Steps 6 and 9 ticked in `docs/STATUS.md`)
+- **Instruction (verbatim)**:
+  > Do not re-run any BUILD_PLAYBOOK.md build prompts and do not rebuild, reset or delete existing code or migrations.
+  > Prove Generate end to end with no test shortcuts. Start the real API, outbox dispatcher and render worker. Using HTTP calls only, sign in, create a business, upload a short clip, call Generate, poll progress and download the MP4. Fix only wiring that breaks. Report each command and its real output. Do not add features.
+- **Actions taken**:
+  - Fixed 7 real wiring bugs (IPv4 `127.0.0.1` default Redis URL, `LocalStorageClient` + signed `local_storage.py` routes for `STORAGE_DRIVER=local`, minimal `POST /projects`, local-only `_dev_console_sms`, migration `0007_rls_preauth_insert_policies.py`, `db.flush()` FK ordering in auth/onboarding/render, `set_business_context` before `business_members` check in `get_current_business`).
+  - Applied `0007` live (`alembic upgrade head` exit `0`), ran full HTTP-only flow against real API/dispatcher/`arq` workers/PostgreSQL/Memurai/FFmpeg, verified downloaded `63199`-byte MP4 with `ffprobe`, stopped all 4 daemons, and re-ran full API and worker suites.
+- **Verification**:
+  - Live HTTP E2E: `202` -> `200` -> `201` -> `201` -> `PUT 200` -> `200` -> `201` -> `202` -> `done 100%` (`1.63s`) -> downloaded `63199` bytes (`h264 High 1080x1920 30/1`, `aac LC`, `3.000000s`).
+  - `apps/api`: `ruff` clean, `mypy app` (72 files clean), `pytest -q` (`66 passed, 57 warnings in 5.71s`).
+  - `apps/worker`: `ruff` clean, `mypy worker` (25 files clean), `pytest -q` (`24 passed in 5.50s`).
+  - `check_env_names.py` (`ok`), `no-sqlite` (`clean`), `em-dash-check` (`clean`).
+
+### Entry 54: Minimal asset.verify_and_process + live HTTP-only E2E proof
+- **Date**: `2026-12-31 10:15:00 +0530`
+- **Status**: Done (valid clip reached `ready`, renamed `.exe` reached `rejected`, Generate -> poll -> MP4 download -> `ffprobe` passed)
+- **Instruction (verbatim)**:
+  > Yes, run the live API -> dispatcher -> arq worker -> MP4 test now, with no database seeding or direct function calls.
+  > First check whether an uploaded clip can reach status ready, since asset.verify_and_process was not_implemented. If it can't, implement only the minimum: size, magic byte and ffprobe checks, then mark it ready or rejected. Never mark it ready without those checks. No thumbnails, transcription or analysis yet. Report each command and its real output.
+- **Actions taken**:
+  - Added `verify_asset_file` and `handle_verify_asset_upload` (`apps/worker/worker/tasks/verify_and_process.py`), `update_asset_verification` (`apps/worker/worker/db_ops.py`), wired `asset.verify_and_process` in `apps/worker/worker/arq_app.py`, and added unit test `test_verify_asset_file_checks_size_magic_and_ffprobe`.
+  - Kept `thumbnail`, `transcribe`, `analyze`, and `background.py` returning `failed / not_implemented`.
+  - Ran live HTTP-only test with real API, dispatcher, `arq` media/render workers, PostgreSQL, Memurai, and FFmpeg 8.0.1.
+- **Verification**:
+  - `apps/worker`: `ruff` clean, `mypy worker` (25 files clean), `pytest -v` (`25 passed in 7.47s`).
+  - Live E2E: valid clip `status=ready` (`1080x1920`, `3000 ms`, `59132 bytes`); renamed `.exe` `status=rejected`; Generate `5%` -> `99%` -> `done 100%` (`1.58s`); downloaded `65220` bytes (`h264 High 1080x1920 30/1`, `aac LC`, `3.000000s`).
+
+
+
 
 
 

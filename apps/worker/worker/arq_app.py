@@ -18,6 +18,7 @@ from worker.db_ops import (
     load_render_context,
     persist_render_output_result,
     set_tenant_scope,
+    update_asset_verification,
     update_job_state_and_publish,
 )
 from worker.env import load_worker_env, to_asyncpg_dsn
@@ -30,7 +31,7 @@ from worker.queues import (
     load_worker_config,
 )
 from worker.storage import build_storage_from_env
-from worker.tasks import analyze, background, send_sms, thumbnail, transcribe
+from worker.tasks import analyze, background, send_sms, thumbnail, transcribe, verify_and_process
 from worker.tasks.render import render_job_outputs
 
 load_worker_env()
@@ -69,11 +70,25 @@ async def _ensure_redis(ctx: dict[str, Any]) -> Redis:
     return client
 
 
+async def _dev_console_sms(phone_e164: str, code: str, request_id: str) -> bool:
+    """Local-only console SMS sink (refuses staging/production; prints OTP without phone PII)."""
+    _ = phone_e164
+    if os.environ.get("APP_ENV", "local") != "local":
+        raise RuntimeError("Console SMS sink is strictly local-only")
+    print(f"[DEV_CONSOLE_SMS] request_id={request_id} code={code}", flush=True)
+    return True
+
+
 async def _startup(ctx: dict[str, Any]) -> None:
     load_worker_env()
     ctx["pg_pool"] = await _ensure_pg_pool(ctx)
     ctx["redis_client"] = await _ensure_redis(ctx)
     ctx["storage"] = build_storage_from_env()
+    if (
+        os.environ.get("APP_ENV", "development") == "local"
+        and os.environ.get("SMS_PROVIDER", "console") == "console"
+    ):
+        ctx["sms_send_fn"] = _dev_console_sms
 
 
 async def _shutdown(ctx: dict[str, Any]) -> None:
@@ -145,7 +160,53 @@ async def run_media_job(ctx: dict[str, Any], payload: dict[str, Any]) -> dict[st
         outcome = await background.handle_storage_cleanup(envelope)
     elif topic == "export.zip_build":
         outcome = await background.handle_export_zip_build(envelope)
-    elif topic in ("thumbnail", "asset.verify_and_process"):
+    elif topic == "asset.verify_and_process":
+        asset_id = str(inner.get("asset_id") or "")
+        storage_key = str(inner.get("storage_key") or "")
+        kind = str(inner.get("kind") or "source_video")
+        declared_mime = str(inner.get("declared_mime") or "")
+        raw_declared_bytes = inner.get("declared_bytes")
+        declared_bytes = int(raw_declared_bytes) if isinstance(raw_declared_bytes, (int, float)) else None
+        if not business_id or not asset_id or not storage_key or not declared_mime:
+            return {
+                "queue": QUEUE_MEDIA,
+                "topic": topic,
+                "job_id": job_id,
+                "status": JobState.FAILED.value,
+                "error_code": "invalid_asset_verify_payload",
+            }
+        pool = await _ensure_pg_pool(ctx)
+        storage = ctx.get("storage") or build_storage_from_env()
+        inspection = await verify_and_process.handle_verify_asset_upload(
+            asset_id=asset_id,
+            storage_key=storage_key,
+            kind=kind,
+            declared_mime=declared_mime,
+            declared_bytes=declared_bytes,
+            storage=storage,
+        )
+        async with pool.acquire() as conn, conn.transaction():
+            await set_tenant_scope(conn, business_id)
+            await update_asset_verification(
+                conn,
+                business_id=business_id,
+                asset_id=asset_id,
+                status=inspection.status,
+                actual_bytes=inspection.actual_bytes if inspection.actual_bytes > 0 else None,
+                width=inspection.width,
+                height=inspection.height,
+                duration_ms=inspection.duration_ms,
+                sha256=inspection.sha256,
+            )
+        return {
+            "queue": QUEUE_MEDIA,
+            "topic": topic,
+            "job_id": job_id,
+            "asset_id": asset_id,
+            "status": inspection.status,
+            "reason": inspection.reason,
+        }
+    elif topic == "thumbnail":
         outcome = await thumbnail.handle(envelope)
     else:
         outcome = JobOutcome(

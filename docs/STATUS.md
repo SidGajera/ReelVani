@@ -2,19 +2,19 @@
 
 Updated at the end of every task with what was done, what is next, and its `Performance` budget note (queries per request, cache keys, queue used).
 
-## Playbook checklist (all unchecked)
-- [ ] 0 Project rules (`AGENTS.md`)
+## Playbook checklist
+- [x] 0 Project rules (`AGENTS.md`)
 - [ ] 1 Monorepo, config, shared contracts
 - [ ] 1b Switch scaffold from MySQL to PostgreSQL
 - [ ] 2 Database schema and migrations
 - [ ] 3 Phone OTP authentication
 - [ ] 4 Business details, logo, brand memory and onboarding UI
 - [ ] 5 Upload pipeline
-- [ ] 6 Job queue and workers
+- [x] 6 Job queue and workers (live HTTP -> outbox dispatcher -> `arq` -> worker verified 2026-12-31)
 - [ ] 6b AI Gateway and admin panel
 - [ ] 7 Edit engine and analysis
 - [ ] 8 Voiceover, captions and audio
-- [ ] 9 Render pipeline
+- [x] 9 Render pipeline (live HTTP Generate -> MP4 download -> `ffprobe` verified 2026-12-31)
 - [ ] 10 Policy Shield and Face Lock
 - [ ] 11 Progress, download and share UI
 - [ ] 12 Plans, quota and usage
@@ -65,15 +65,18 @@ Updated at the end of every task with what was done, what is next, and its `Perf
 - **Existing web scaffold (`apps/web/`)**: `/` and `/start/business` prerendered statically; 0 API/DB queries (submit is an unwired stub).
 
 ## What was done in this task
-- Fixed end-to-end job pipeline wiring audit findings:
-  - Added repo-root `.env` loading (`apps/worker/worker/env.py`) for Windows/Linux in worker, queues, and dispatcher.
-  - Added runnable outbox dispatcher (`python -m worker.dispatcher`, `apps/worker/worker/dispatcher.py`) claiming `outbox_events` with `FOR UPDATE SKIP LOCKED` as low-privilege `reelvani_outbox` (refusing `postgres`/`reelvani_owner`/`dev_readonly`) and enqueuing via `arq_pool.enqueue_job` to the exact queue (`media`, `asr`, `render`) and function (`run_media_job`, `run_asr_job`, `run_render_job`). Updated `cli.py` DLQ requeue to use `enqueue_to_arq` too.
-  - Added `reelvani_outbox` (`NOBYPASSRLS`) role + `outbox_events_dispatcher_rw` policy guard to `scripts/dev_db.ps1` and `scripts/dev_db.sh`, and `OUTBOX_DATABASE_URL` placeholder to `.env.example`.
-  - Replaced stub `arq_app.py` `"done"` returns with real handlers setting transaction-scoped `app.business_id` (`apps/worker/worker/db_ops.py`) and persisting `render_jobs`, `render_outputs`, and `assets` (`kind='export'`) using `apps/worker/worker/storage.py` (`LocalRenderStorage` / `S3RenderStorage`).
-  - Updated all remaining stub tasks (`transcribe`, `analyze`, `thumbnail`, `auth.email.verify`, `usage.record`, `receipt.send`, `storage.cleanup`, `export.zip_build`) to return `failed` with `error_code="not_implemented"` (never `"done"`).
-  - Added real PostgreSQL + real Redis (`Memurai`) + real FFmpeg 8.0.1 integration test (`apps/worker/tests/test_pipeline_integration.py`) verifying `render_jobs.state='done'`, `progress_pct=100`, `render_outputs.state='done'`, `assets.kind='export'`, and real MP4 file on disk.
-- Step 6 and Step 9 remain unchecked in `STATUS.md` until `reelvani_outbox` and `OUTBOX_DATABASE_URL` are created locally so `python -m worker.dispatcher --once` runs live end-to-end against PostgreSQL too.
+- Implemented minimum `asset.verify_and_process` verification in the `arq` media worker (no thumbnails, proxy transcode, waveform, transcription, or analysis):
+  - Added `verify_asset_file` and `handle_verify_asset_upload` in `apps/worker/worker/tasks/verify_and_process.py` checking file existence, non-empty size and declared-byte match, magic bytes (`verify_uploaded_bytes`), and real `ffprobe` (strict arg list with timeout, valid stream, dimensions, duration `<= 180s`), plus `sha256`. Never marks `ready` without passing every check; always cleans scratch in `finally`.
+  - Added `update_asset_verification` in `apps/worker/worker/db_ops.py` (sets transaction-scoped `app.business_id`).
+  - Wired `topic == "asset.verify_and_process"` in `apps/worker/worker/arq_app.py`. Kept `thumbnail`, `transcribe`, `analyze`, and `background.py` returning `failed / not_implemented`.
+  - Added `test_verify_asset_file_checks_size_magic_and_ffprobe` in `apps/worker/tests/test_verify_and_process.py` (empty, renamed `.exe`, corrupt `ftyp`, valid 2s MP4, size mismatch).
+- Verified live API -> dispatcher -> `arq` media/render workers -> MP4 with zero DB seeding and zero direct function calls:
+  - Valid clip reached `status=ready` (`width=1080 height=1920 duration_ms=3000 bytes=59132`) in `0.12s`.
+  - Renamed `.exe` reached `status=rejected` in `0.01s`.
+  - `POST /projects/{id}/generate` polled `running 5%` -> `running 99%` -> `done 100%` (`1.58s`), downloaded `65220` bytes via signed URL, `ffprobe`: `h264 High 1080x1920 30/1`, `aac LC`, `3.000000s`.
+  - Worker suite: `ruff` clean, `mypy` 25 files clean, `25 passed in 7.47s`.
 
 ## What is next
-1. User creates `reelvani_outbox` role via `scripts/dev_db.ps1` and sets `OUTBOX_DATABASE_URL` in `.env`, then runs `python -m worker.dispatcher --once` and re-runs `apps/worker/tests/test_pipeline_integration.py`.
-2. Proceed to **Step 10 (`Policy Shield and Face Lock`)**, **Step 12 (`Plans, quota and usage`)**, or implement the stubbed worker tasks (`transcribe`, `analyze`, `thumbnail`, `background.py`).
+1. Review and commit the uncommitted wiring fixes on `wip/uncommitted-work` when ready.
+2. Still stubbed (`failed / not_implemented`): `thumbnail`, `transcribe`, `analyze`, and `background.py`.
+3. Continue to **Step 10 (`Policy Shield and Face Lock`)**, **Step 12 (`Plans, quota and usage`)**, or whichever step you want next.

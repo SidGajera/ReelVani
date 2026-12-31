@@ -1,5 +1,46 @@
 # WORK LOG (newest first, never delete entries)
 
+## 2026-12-31: Entry 54 Minimal asset verification + live HTTP-only E2E proof
+- Confirmed `asset.verify_and_process` previously routed to stub `thumbnail.handle` (`failed / not_implemented`), leaving uploaded clips stuck at `uploading`.
+- Implemented minimum checks only (no thumbnails, proxy transcode, waveform, transcription, or analysis):
+  - `apps/worker/worker/tasks/verify_and_process.py`: `verify_asset_file` and `handle_verify_asset_upload` (existence, non-empty size and declared byte match, magic bytes, real `ffprobe` arg list with timeout, positive dimensions, duration `<= 180s`, `sha256`, scratch cleanup in `finally`).
+  - `apps/worker/worker/db_ops.py`: `update_asset_verification` under transaction-scoped `app.business_id`.
+  - `apps/worker/worker/arq_app.py`: wired `asset.verify_and_process` only; left `thumbnail`, `transcribe`, `analyze`, and `background.py` returning `failed / not_implemented`.
+  - `apps/worker/tests/test_verify_and_process.py`: added `test_verify_asset_file_checks_size_magic_and_ffprobe` (empty, renamed `.exe`, corrupt `ftyp`, valid 2s MP4, size mismatch).
+- Verified worker suite: `ruff check apps/worker` (`All checks passed!`), `mypy worker` (`Success: no issues found in 25 source files`), `pytest -v` (`25 passed in 7.47s`).
+- Verified live HTTP-only E2E with zero DB seeding and zero direct function calls (all 4 real daemons):
+  - `GET /ready`: `200` (`postgres: ok`, `redis: ok`, `storage: ok`).
+  - Valid clip upload -> `status=ready`, `width=1080`, `height=1920`, `duration_ms=3000`, `bytes=59132` (`0.12s`).
+  - Renamed `.exe` upload -> `status=rejected` (`0.01s`).
+  - `POST /projects` -> `POST /projects/{id}/generate` -> `poll=0 state=running pct=5 stage=downloading_sources` -> `poll=1 state=running pct=99 stage=rendering_reel_mp4` -> `poll=2 state=done pct=100 stage=done` (`1.58s`).
+  - Downloaded `65220` bytes via signed URL; `ffprobe`: `h264 High 1080x1920 30/1`, `aac LC`, `duration=3.000000`, `size=65220`.
+- Stopped all 4 smoke daemons cleanly.
+
+## 2026-12-31: Entry 53 Live HTTP-only E2E Generate proof (no test shortcuts)
+- Started real `uvicorn app.main:app`, real `python -m worker.dispatcher` (`reelvani_outbox`), real `arq worker.arq_app.MediaWorkerSettings`, and real `arq worker.arq_app.RenderWorkerSettings` against live PostgreSQL and Memurai (Redis).
+- Fixed ONLY the real wiring bugs exposed during live execution:
+  1. Default `REDIS_URL` (`localhost` -> `127.0.0.1`) in `apps/api/app/core/config.py` and `apps/worker/worker/queues.py` (Memurai listens on IPv4 `127.0.0.1:6379`, not `::1`).
+  2. Added `LocalStorageClient` (`apps/api/app/services/storage.py`), `local_transfer_url` (`apps/api/app/core/urls.py`), and `STORAGE_DRIVER=local`-only HMAC-signed transfer routes (`apps/api/app/routers/local_storage.py`).
+  3. Added minimal `POST /projects` endpoint (`schemas/edl.py`, `services/editor.py`, `routers/projects.py`).
+  4. Bound local-only `_dev_console_sms` in `apps/worker/worker/arq_app.py` (`APP_ENV=local` and `SMS_PROVIDER=console` only, zero phone PII).
+  5. Added migration `0007_rls_preauth_insert_policies.py` allowing `reelvani_app` to `INSERT` `business_id IS NULL` rows into `audit_log` and `outbox_events` only; applied live (`alembic upgrade head` exit `0`).
+  6. Added `await db.flush()` before FK-dependent child inserts in `services/auth.py`, `services/onboarding.py`, and `services/render.py` (plus `flush()` on 3 fake session test doubles).
+  7. Fixed `apps/api/app/deps/auth.py` to call `set_business_context(db, business_id)` BEFORE querying `business_members` under RLS.
+- Real HTTP-only E2E result:
+  - `GET /ready`: `200` (`postgres: ok`, `redis: ok`, `storage: ok`).
+  - `POST /auth/otp/request`: `202` -> dispatcher -> `arq` media worker (`DEV_CONSOLE_SMS`).
+  - `POST /auth/otp/verify`: `200` (`is_new_user=True`, `expires_in=900`).
+  - `POST /businesses`: `201` (`Smoke Test Flour Mill`, `role=owner`).
+  - `POST /assets/uploads` -> `PUT` signed URL (`200`) -> `POST /assets/uploads/{id}/complete` (`200`).
+  - `POST /projects` (`201`, `edl_version=1`) -> `POST /projects/{id}/generate` (`202`, `watermark_free=False`).
+  - Polled `GET /jobs/{id}`: `poll=0 state=running pct=5 stage=downloading_sources` -> `poll=1 state=done pct=100 stage=done` (worker render `1.63s`).
+  - `GET /assets?kind=export` -> `GET /assets/{id}/url` (`signed_ttl=900`) -> HTTP `GET` downloaded `63199` bytes.
+  - `ffprobe`: `codec_name=h264`, `profile=High`, `width=1080`, `height=1920`, `r_frame_rate=30/1`, `codec_name=aac`, `profile=LC`, `duration=3.000000`, `size=63199`.
+- Stopped all 4 smoke daemons cleanly and re-ran full regression suites:
+  - `apps/api`: `ruff check apps/api` (`All checks passed!`), `mypy app` (`Success: no issues found in 72 source files`), `pytest -q` (`66 passed, 57 warnings in 5.71s`, including all 4 live PG RLS tests).
+  - `apps/worker`: `ruff check apps/worker` (`All checks passed!`), `mypy worker` (`Success: no issues found in 25 source files`), `pytest -q` (`24 passed in 5.50s`).
+  - Hygiene: `check_env_names.py` (`ok`), `no-sqlite` (`clean`), `em-dash-check` (`clean`).
+
 ## 2026-12-30: Entry 51 Job pipeline end-to-end wiring audit fix
 - Confirmed all 3 audit findings: `arq_app.py` handlers were `"done"` stubs, `outbox_dispatcher.py` had no runnable process and used `rpush("queue:<name>")` (incompatible with `arq`), and `transcribe`/`analyze`/`thumbnail` (plus `background.py` tasks) were stubs. Also caught `cli.py` using `enqueue_to_redis_list`.
 - Live probe (zero secrets printed): PostgreSQL `postgresql-x64-19` Running (`reelvani` and `reelvani_test` at revision `0006`, `DATABASE_URL`/`WORKER_DATABASE_URL`/`MIGRATION_DATABASE_URL`/`TEST_DATABASE_URL` all OK); Redis (`Memurai`) Running (`pong=True`); `OUTBOX_DATABASE_URL` missing and `reelvani_outbox` role not created yet.
