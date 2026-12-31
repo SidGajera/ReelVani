@@ -1,5 +1,57 @@
 # WORK LOG (newest first, never delete entries)
 
+## 2026-12-31: Entry 60 Created and live-tested scripts/smoke_full_flow.py (Steps 1-9)
+- Wrote `scripts/smoke_full_flow.py` (`SMOKE_BASE_URL` env, echoed `X-Request-ID` per step, non-zero exit on first failure, `--stop-after` optional, reusable for Prompt 15 and Prompt 18).
+- `ruff check scripts/smoke_full_flow.py`: `All checks passed!`; `check_env_names.py`: `ok`; `em-dash-check`: `clean`.
+- Live run against real API, dispatcher, `arq` media/render workers, PostgreSQL, Memurai, and FFmpeg 8.0.1:
+  - Steps 1 to 7 all PASSED (`1a`: `202`, `1`: `GET /me`, `2`: profile + 2 businesses + switch, `3`: resumable 5s upload -> `ready`, `4`: project + analyze + `instructions/preview` fallback + apply `edl_version=2`, `5`: Generate -> `done` `1080x1920` `aac` `5.00s` `179124` bytes in `6.47s`, `6`: cancel job 2 `kept_existing_outputs=True`, `7`: Free quota hit `402 quota_exceeded`).
+  - Step 8 (`POST /tickets`) exited `1` (`HTTP 404`, `request_id=smoke-aa56710c344d4728`) honestly because support tickets (Prompt 17) and account deletion (Step 9, Prompt 16/18) are not implemented yet.
+- Stopped all 4 smoke daemons cleanly.
+
+## 2026-12-31: Entry 59 (Step 11) API delivery endpoints, Next.js PWA screens P1-17 to P1-23, Playwright E2E
+- Reconciled platform rule in `AGENTS.md` per explicit user confirmation: Phase 1 customer screens, landing page, and admin panel all live in `apps/web` (Next.js PWA, mobile-first at 390 px, responsive to 1440 px). Flutter (`apps/mobile`) deferred (not created now).
+- Built Step 11 API endpoints first (with tests in `apps/api/tests/test_step11_delivery.py` and fixed test doubles in `test_assets.py` / `test_jobs.py`):
+  - `GET /projects`, `GET /jobs/{id}` with per-output `outputs[]`, `POST /jobs/{id}/download-all` (queues `export.zip_build` outbox event), `GET /assets/{id}/url?download=1` (`Content-Disposition: attachment`, `<= 900s`), `POST /assets/{id}/share-link` + `GET /share/{token}` (7-day link redirecting to fresh `<= 900s` signed storage URL; `403` on invalid/expired).
+- Built Step 11 web screens (`apps/web/src/components/studio/{generate-options,job-progress-ready,your-studio,video-editor-loader}.tsx` + routes `/studio`, `/studio/[projectId]/generate`, `/studio/jobs/[jobId]`, `/studio/jobs/[jobId]/ready` with `loading.tsx`/`error.tsx`/`not-found.tsx`).
+- Added code splitting (`next/dynamic` for `VideoEditor`), `router.prefetch(routes.signIn)` in `intro-slider.tsx`, `apps/web/lighthouserc.json` (mobile `>= 0.9` on `/` and `/intro`), and Playwright E2E test `apps/web/tests/e2e/step11-flow.spec.ts`.
+- Verified:
+  - `apps/api`: `ruff check apps/api` (`All checks passed!`), `mypy app` (`Success: no issues found in 74 source files`), `pytest -q` (`86 passed, 70 warnings in 6.37s` on live PG).
+  - OpenAPI sync: `openapi.json` (`46 paths`), `api-types.ts` (`OPENAPI_TS_EXIT=0`, `259.3ms`).
+  - `apps/web`: `npm run lint` (`0`), `npm run typecheck` (`0`), `npm run test` (`3 files / 10 tests passed in 607ms`), `npm run build` (`14/14` static + dynamic routes, `WEB_EXITS lint=0 typecheck=0 test=0 build=0`).
+  - Playwright: `npx playwright test tests/e2e/step11-flow.spec.ts` (`2 passed (23.9s)` at `mobile-390` and `desktop-1440`, `PW_EXIT=0`).
+  - Hygiene: `check_env_names.py` (`ok`), `em-dash-check` (`clean`).
+
+## 2026-12-31: Entry 58 (Step 10) Policy Shield (P1-15) and Zero-AI Face Lock
+- Added configurable rules file `apps/api/app/policy/rules.json` (severe health cures `block`, general cure phrasing `warn`, guaranteed results `warn`, unproven organic claims `warn` with `has_organic_proof` flag, customer-blame copy `warn`; English, Hindi, and Gujarati patterns; zero em dashes).
+- Added backward-compatible Face Lock fields on `apps/api/app/schemas/edl.py` (`VideoClipItem.source_origin` / `ai_generated`, `AudioTrack.voiceover_source` / `tts_user_confirmed` / `voice_clone_detected`).
+- Built `apps/api/app/services/policy_shield.py` (`evaluate_music_licence`, `evaluate_text_rules`, `evaluate_face_lock`, `run_and_store_policy_check`, `get_latest_policy_check`), `apps/api/app/routers/policy.py` (`POST /projects/{id}/policy-check`, `GET /projects/{id}/policy-check`), registered in `app/main.py`, and added `apps/api/tests/test_policy_shield.py` (19 tests).
+- Verified:
+  - `apps/api`: `ruff check apps/api` (`All checks passed!`), `mypy app` (`Success: no issues found in 74 source files`), `pytest -q` (`85 passed, 64 warnings in 6.12s` on live PG).
+  - Contracts: `edl.schema.json` (`EDL_SCHEMA_OK`), `openapi.json` (`43 paths`), `api-types.ts` (`OPENAPI_TS_EXIT=0`, `258ms`).
+  - Hygiene: `check_env_names.py` (`ok`), `no-sqlite` (`clean`), `em-dash-check` (`clean`).
+
+## 2026-12-31: Entry 57 Live 30s dummy clip run via scripts/smoke_e2e.py
+- Fixed UTF-16LE BOM byte-offset reading in `scripts/smoke_e2e.py` `_read_latest_otp()` (PowerShell 5.1 `*>` redirection writes UTF-16LE). `ruff check scripts/smoke_e2e.py`: `All checks passed!`.
+- Generated 30-second 1080x1920 @ 30fps `testsrc` + `sine` dummy clip (`dummy_30s.mp4`, `983501` bytes) and ran `scripts/smoke_e2e.py` live against all 4 real daemons.
+- Exact results:
+  - Asset verified: `status=ready`, `width=1080`, `height=1920`, `duration_ms=30000`, `bytes=983501`.
+  - Render time: `14.25s` end-to-end (`13.08s` worker FFmpeg execution; target `< 120.00s`).
+  - Progress polling: `5%` -> `14%` -> `22%` -> `31%` -> `40%` -> `49%` -> `56%` -> `64%` -> `67%` -> `76%` -> `87%` -> `100% done`.
+  - Output: `h264 High`, `1080x1920`, `SAR 1:1`, `DAR 9:16`, `30/1 fps`, `aac LC`, `duration=30.000000`, `size=1080597`, upright (zero `rotate` tag / side data).
+  - Exported MP4: `C:\Users\Apple\.gemini\antigravity\brain\28b3b2ee-c690-4a31-b9e4-d7c6a9573115\scratch\exported_dummy_30s.mp4`.
+- Stopped all 4 temporary daemons cleanly.
+
+## 2026-12-31: Entry 55 Saved scripts/smoke_e2e.py + transient retry for asset verification
+- Saved live HTTP-only end-to-end smoke script to `scripts/smoke_e2e.py` (accepts video path, handles single/multipart presigned uploads, polls asset verification to `ready`, creates project, triggers Generate, polls progress with elapsed render time, downloads MP4, runs `ffprobe`).
+- Added transient retry vs permanent rejection distinction in `apps/worker/worker/tasks/verify_and_process.py` (`TransientVerificationError`, `retryable` flag, `status="retry"` for storage download failures, `ffprobe_timeout`, `ffprobe_missing`, and `OSError`) and `apps/worker/worker/arq_app.py` (`arq.Retry` with backoff up to `max_tries=3`; leaves asset un-rejected if retries exhaust). Bad files (`empty_file`, `size_mismatch`, `invalid_magic_bytes`, corrupt container failing `ffprobe`) still mark `rejected` immediately.
+- Added `test_transient_storage_and_ffprobe_errors_retry_instead_of_rejecting` in `apps/worker/tests/test_verify_and_process.py`. Did NOT add features or start `asset.thumbnail`.
+- Verified:
+  - `apps/worker` `mypy worker`: `Success: no issues found in 25 source files`.
+  - `apps/worker` `pytest -v`: `26 passed in 6.09s`.
+  - `ruff check apps/worker scripts/smoke_e2e.py`: cleaned 7 unused `noqa` directives in `smoke_e2e.py`.
+  - `scripts/smoke_e2e.py --help`: exit `0`; `check_env_names.py`: `ok`; `em-dash-check`: `clean`.
+- Waiting for user's full path to their 30-second video (request contained placeholder `<PASTE FULL PATH TO YOUR 30 SECOND VIDEO>`).
+
 ## 2026-12-31: Entry 54 Minimal asset verification + live HTTP-only E2E proof
 - Confirmed `asset.verify_and_process` previously routed to stub `thumbnail.handle` (`failed / not_implemented`), leaving uploaded clips stuck at `uploading`.
 - Implemented minimum checks only (no thumbnails, proxy transcode, waveform, transcription, or analysis):

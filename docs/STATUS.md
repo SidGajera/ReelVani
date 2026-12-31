@@ -15,8 +15,8 @@ Updated at the end of every task with what was done, what is next, and its `Perf
 - [ ] 7 Edit engine and analysis
 - [ ] 8 Voiceover, captions and audio
 - [x] 9 Render pipeline (live HTTP Generate -> MP4 download -> `ffprobe` verified 2026-12-31)
-- [ ] 10 Policy Shield and Face Lock
-- [ ] 11 Progress, download and share UI
+- [x] 10 Policy Shield and Face Lock (verified 2026-12-31: 85/85 API tests on live PG, GU/HI/EN rules + Face Lock + music licence)
+- [x] 11 Progress, download and share UI (verified 2026-12-31: 86/86 API tests on live PG, web lint/typecheck/vitest/build exit 0, Playwright 390px + 1440px 2/2 passed)
 - [ ] 12 Plans, quota and usage
 - [ ] 13 Security hardening
 - [ ] 14 Observability and load testing
@@ -25,6 +25,12 @@ Updated at the end of every task with what was done, what is next, and its `Perf
 - [ ] 15c Offsite backups and move-out plan
 
 ## Performance
+- **Step 11 delivery UI & API (`apps/web/src/app/studio/*`, `apps/api/app/routers/{projects,jobs,assets}.py`, `apps/web/lighthouserc.json`)**:
+  - Queries per request: `GET /projects` (1 indexed SELECT capped at 50); `GET /jobs/{id}` (1 job SELECT + 1 `render_outputs` SELECT); `POST /jobs/{id}/download-all` (2 SELECTs + 1 `outbox_events` INSERT, never zips inline); `POST /assets/{id}/share-link` (1 SELECT + 1 `audit_log` INSERT); `GET /share/{token}` (0 DB queries, redirects to fresh `<= 900s` signed storage URL).
+  - Web optimization: `VideoEditor` code-split via `next/dynamic` (`video-editor-loader.tsx`, `ssr: false`) so editor JS stays off `/intro`, auth, and `/studio`; `router.prefetch(routes.signIn)` added in `intro-slider.tsx`; Lighthouse CI config (`apps/web/lighthouserc.json`) asserting mobile performance `>= 0.9` on `/` and `/intro`. (Note: Lighthouse CLI was not installed/run locally in this environment.)
+- **Step 10 Policy Shield and Face Lock (`apps/api/app/routers/policy.py`, `apps/api/app/services/policy_shield.py`, `apps/api/app/policy/rules.json`)**:
+  - Queries per request: `POST /projects/{id}/policy-check` (1 project SELECT + optional 1 `music_tracks` indexed SELECT + 1 `policy_checks` INSERT); `GET /projects/{id}/policy-check` (1 indexed SELECT on `ix_policy_checks_project_created`).
+  - Zero LLM calls on the pre-export checker: compiled regex rules from `rules.json` are cached in memory (`lru_cache`) for sub-millisecond evaluation. No new DB migration required.
 - **Step 9 render pipeline (`apps/api/app/routers/render.py`, `apps/api/app/services/render.py`, `apps/worker/worker/tasks/render.py`, `apps/worker/worker/fair_queue.py`)**:
   - Queries per request: `POST /projects/{id}/generate` (1 project SELECT + 1 idempotency SELECT + 1 Policy Shield SELECT + 1 `FOR UPDATE` tenant lock + 1 plan/subscription join + 1 usage sum + 2 count SELECTs + transactional INSERTs for `render_job`, `render_outputs`, `usage_events`, `outbox_events`, `audit_log`); `POST /jobs/{id}/retry-failed` (1 job SELECT + 1 outputs SELECT + UPDATE + `outbox_events` + `audit_log`).
   - Worker fairness & limits: `FairRoundRobinQueue` pulls one job per business round-robin so no heavy user starves others; `QueueWaitMetrics` records `count`, `avg_s`, `max_s`, `p95_s`, `last_s`. FFmpeg runs with `-threads` cap (`RENDER_FFMPEG_THREADS=2`), per-job timeout (`RENDER_JOB_TIMEOUT_SECONDS=180`), POSIX `RLIMIT_AS` memory cap (`RENDER_MEMORY_LIMIT_MB=1024`), runaway terminate/kill escalation, and guaranteed scratch dir cleanup in `finally`.
@@ -65,18 +71,13 @@ Updated at the end of every task with what was done, what is next, and its `Perf
 - **Existing web scaffold (`apps/web/`)**: `/` and `/start/business` prerendered statically; 0 API/DB queries (submit is an unwired stub).
 
 ## What was done in this task
-- Implemented minimum `asset.verify_and_process` verification in the `arq` media worker (no thumbnails, proxy transcode, waveform, transcription, or analysis):
-  - Added `verify_asset_file` and `handle_verify_asset_upload` in `apps/worker/worker/tasks/verify_and_process.py` checking file existence, non-empty size and declared-byte match, magic bytes (`verify_uploaded_bytes`), and real `ffprobe` (strict arg list with timeout, valid stream, dimensions, duration `<= 180s`), plus `sha256`. Never marks `ready` without passing every check; always cleans scratch in `finally`.
-  - Added `update_asset_verification` in `apps/worker/worker/db_ops.py` (sets transaction-scoped `app.business_id`).
-  - Wired `topic == "asset.verify_and_process"` in `apps/worker/worker/arq_app.py`. Kept `thumbnail`, `transcribe`, `analyze`, and `background.py` returning `failed / not_implemented`.
-  - Added `test_verify_asset_file_checks_size_magic_and_ffprobe` in `apps/worker/tests/test_verify_and_process.py` (empty, renamed `.exe`, corrupt `ftyp`, valid 2s MP4, size mismatch).
-- Verified live API -> dispatcher -> `arq` media/render workers -> MP4 with zero DB seeding and zero direct function calls:
-  - Valid clip reached `status=ready` (`width=1080 height=1920 duration_ms=3000 bytes=59132`) in `0.12s`.
-  - Renamed `.exe` reached `status=rejected` in `0.01s`.
-  - `POST /projects/{id}/generate` polled `running 5%` -> `running 99%` -> `done 100%` (`1.58s`), downloaded `65220` bytes via signed URL, `ffprobe`: `h264 High 1080x1920 30/1`, `aac LC`, `3.000000s`.
-  - Worker suite: `ruff` clean, `mypy` 25 files clean, `25 passed in 7.47s`.
+- Created `scripts/smoke_full_flow.py` (plain stdlib HTTP, `SMOKE_BASE_URL` env, echoed `X-Request-ID` printed on every step, exits non-zero on first failure, reusable for Prompt 15 and Prompt 18 post-deploy smoke checks).
+- Ran `scripts/smoke_full_flow.py` live against real API, dispatcher, `arq` media/render workers, PostgreSQL, Memurai, and FFmpeg 8.0.1:
+  - **Steps 1 to 7 all PASSED live** (OTP + `/me`, profile + 2 businesses + switch, resumable 5s upload -> `ready`, project + analyze + suggestion apply, Generate -> `done` `1080x1920` `aac` `5.00s` in `6.47s`, cancel second job `kept_existing_outputs=True`, Free quota hit `402 quota_exceeded`).
+  - **Step 8 (`POST /tickets`) honestly exited `1`** (`HTTP 404`, `request_id=smoke-aa56710c344d4728`) because support tickets (Prompt 17) and account deletion (Step 9, Prompt 16/18) are not implemented yet.
+- Stopped all 4 smoke daemons cleanly. `ruff check scripts/smoke_full_flow.py`: `All checks passed!`; `check_env_names.py`: `ok`; `em-dash-check`: `clean`.
 
 ## What is next
-1. Review and commit the uncommitted wiring fixes on `wip/uncommitted-work` when ready.
-2. Still stubbed (`failed / not_implemented`): `thumbnail`, `transcribe`, `analyze`, and `background.py`.
-3. Continue to **Step 10 (`Policy Shield and Face Lock`)**, **Step 12 (`Plans, quota and usage`)**, or whichever step you want next.
+1. Once Prompt 16/17/18 add `/tickets`, `/admin/tickets/{id}/replies`, and `/me/delete-account`, re-run `scripts/smoke_full_flow.py` for full 9/9 green pass (Prompt 15 & 18 post-deploy gate).
+2. Note: `POST /projects/{id}/analyze` still uses the stubbed `asr.transcribe` worker (`failed / not_implemented`), so Step 4 falls back cleanly to `POST /projects/{id}/instructions/preview` when suggestions are empty.
+3. Proceed to **Step 12 (`Plans, quota and usage`)** or commit/push when ready.

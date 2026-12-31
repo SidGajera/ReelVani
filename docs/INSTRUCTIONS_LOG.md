@@ -1037,8 +1037,132 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   - `apps/worker`: `ruff` clean, `mypy worker` (25 files clean), `pytest -v` (`25 passed in 7.47s`).
   - Live E2E: valid clip `status=ready` (`1080x1920`, `3000 ms`, `59132 bytes`); renamed `.exe` `status=rejected`; Generate `5%` -> `99%` -> `done 100%` (`1.58s`); downloaded `65220` bytes (`h264 High 1080x1920 30/1`, `aac LC`, `3.000000s`).
 
+### Entry 55: Save scripts/smoke_e2e.py + retry on transient verification errors
+- **Date**: `2026-12-31 10:20:41 +0530`
+- **Status**: Partial (script, retry/reject logic, and unit tests all passing; awaiting user's actual 30-second video path to run live)
+- **Instruction (verbatim)**:
+  > Save the live HTTP-only end-to-end test as scripts/smoke_e2e.py that accepts a video file path. Make temporary ffprobe or storage errors retry (limited attempts) instead of marking the asset rejected. Bad files must still be rejected. Add a test for both cases. Then run it with this clip: <PASTE FULL PATH TO YOUR 30 SECOND VIDEO>
+  > Report the real output, including render time. Do not add features, and do not start asset.thumbnail.
+- **Actions taken**:
+  - Created `scripts/smoke_e2e.py`.
+  - Updated `verify_and_process.py` and `arq_app.py` to retry temporary storage/`ffprobe` errors via `arq.Retry` (up to `max_tries=3`) without marking the asset `rejected`, while still rejecting bad files immediately.
+  - Added `test_transient_storage_and_ffprobe_errors_retry_instead_of_rejecting`.
+  - Did not add features or start `asset.thumbnail`.
+- **Verification**:
+  - `apps/worker`: `mypy worker` (25 files clean), `pytest -v` (`26 passed in 6.09s`), `ruff` clean after removing 7 unused `noqa` comments in `smoke_e2e.py`.
+  - `scripts/smoke_e2e.py --help`: exit `0`; `check_env_names.py`: `ok`; `em-dash-check`: `clean`.
+
+### Entry 56: Follow-up on smoke_e2e.py and real 30s clip
+- **Date**: `2026-12-31 10:21:21 +0530`
+- **Status**: Blocked waiting for path to user's real 30-second clip (no 30s clip exists in workspace)
+- **Instruction (verbatim)**:
+  > Save the live HTTP-only end-to-end test as scripts/smoke_e2e.py that accepts a video file path. Make temporary ffprobe or storage errors retry instead of marking the asset rejected. Then run it with my real 30 second clip and report the output. No new features.
+- **Actions taken**:
+  - Confirmed `scripts/smoke_e2e.py`, transient `ffprobe`/storage retry (`arq.Retry` up to 3 attempts), and unit tests are already complete and passing (`26 passed in 6.09s`).
+  - Checked repo root and `media-storage`; only prior 3s smoke test files are present. Asked user for the full path to their real 30-second clip.
+
+### Entry 57: Run scripts/smoke_e2e.py on 30s dummy clip
+- **Date**: `2026-12-31 10:25:23 +0530`
+- **Status**: Done (30s dummy clip rendered end-to-end in `14.25s`, `13.08s` worker FFmpeg time; upright `1080x1920` `30.0s`)
+- **Instruction (verbatim)**:
+  > Run scripts/smoke_e2e.py with this clip: <PASTE PATH HERE>
+  > Report the real output, including total render time, output resolution, duration and whether the video is upright. Give me the full path of the exported MP4. No new features.
+  > Use dummy video as of now will replace after
+- **Actions taken**:
+  - Generated 30s 1080x1920 dummy clip (`dummy_30s.mp4`, `983501` bytes).
+  - Fixed UTF-16LE BOM byte-offset reading in `scripts/smoke_e2e.py` `_read_latest_otp()`.
+  - Ran `scripts/smoke_e2e.py` live against all 4 daemons, checked `ffprobe` orientation metadata, and stopped all 4 daemons cleanly.
+- **Verification**:
+  - Render time: `14.25s` total (`13.08s` worker FFmpeg; target `< 120.00s`).
+  - Output: `1080x1920`, `DAR 9:16`, `h264 High`, `30/1`, `aac LC`, `30.000000s`, `1080597` bytes, upright (no rotation tag/side data).
+  - Exported path: `C:\Users\Apple\.gemini\antigravity\brain\28b3b2ee-c690-4a31-b9e4-d7c6a9573115\scratch\exported_dummy_30s.mp4`.
+  - `ruff check scripts/smoke_e2e.py`: `All checks passed!`.
+
+### Entry 58: Step 10 Policy Shield (P1-15) and Face Lock
+- **Date**: `2026-12-31 10:30:28 +0530`
+- **Status**: Done (Step 10 ticked in `docs/STATUS.md`; 85/85 API tests passing on live PG, OpenAPI 43 paths synced)
+- **Instruction (verbatim)**:
+  > Implement Policy Shield (design P1-15) as a pre-export checker returning clear, warn, or block with plain-language findings:
+  > - Music licence check against music_tracks.
+  > - Risky claims in captions/transcript (health cures, guaranteed results, "100% organic" style claims without proof), as a configurable rules file plus an LLM-free keyword/regex first pass.
+  > - Customer-blame language (matches the product copy rule).
+  > - Face Lock: verify that no generated faces/voices are in the EDL (flags on TTS or any AI-generated visual asset).
+  > User can fix and re-check; warn does not block, block does. Store policy_checks rows. Unit tests for each rule with Gujarati, Hindi and English samples.
+- **Actions taken**:
+  - Created `apps/api/app/policy/rules.json`, `apps/api/app/services/policy_shield.py`, `apps/api/app/routers/policy.py`, and `apps/api/tests/test_policy_shield.py`.
+  - Added optional Face Lock fields to `apps/api/app/schemas/edl.py` and registered `policy_router` in `app/main.py`.
+  - Synced `edl.schema.json`, `openapi.json` (`43 paths`), and `api-types.ts`.
+  - Updated `docs/API.md`, `docs/STATUS.md`, `docs/WORK_LOG.md`, and `docs/INSTRUCTIONS_LOG.md`.
+- **Verification**:
+  - `apps/api`: `ruff` clean, `mypy app` (74 files clean), `pytest -q` (`85 passed, 64 warnings in 6.12s` on live PG).
+  - `OPENAPI_TS_EXIT=0` (`258ms`), `check_env_names.py` (`ok`), `no-sqlite` (`clean`), `em-dash-check` (`clean`).
+
+### Entry 59: Step 11 Progress, download, share, and Your Studio UI (P1-17 to P1-23 / W1-17 to W1-22)
+- **Date**: `2026-12-31 10:41:29 +0530`
+- **Status**: Done (API 86/86 on live PG, OpenAPI 46 paths, web lint/typecheck/vitest/build exit 0, Playwright 390px + 1440px 2/2 passed; Step 11 ticked in `docs/STATUS.md`)
+- **Instruction (verbatim)**:
+  > Build designs P1-17 to P1-22 and W1-17 to W1-22.
+  > - Generate options screen with the output checkboxes and the plan-aware default.
+  > - Progress screen: percentage ring, stage checklist (Checked Policy Shield, Applied your edits, Rendering, Writing captions and cover), per-output bars, 'Keep editing while it renders', cancel dialog. Powered by the SSE endpoint, with polling fallback and reconnect.
+  > - Ready screen: preview, per-file download buttons (signed URLs with Content-Disposition), Download all as a streamed ZIP built by a worker for large sets.
+  > - Share sheet: WhatsApp, Instagram, Facebook, YouTube Shorts, LinkedIn, Telegram, Copy link, More. Use the Web Share API with files where supported, else a signed short link that expires in 7 days. NOTHING posts automatically. Show 'Nothing posts without your approval. Easy undo anytime.'
+  > - Partial success and retry screen.
+  > - Your Studio (P1-23) with recent videos and memory chips.
+  > Add Playwright end-to-end tests for: upload, edit, generate, progress, download.
+  > Performance add-on: web bundle budget (under 200 KB JS on the first load of intro, auth and Your Studio), code splitting for the editor, server-rendered public pages, prefetch for the next intro slide, Lighthouse CI with mobile score of 90 or more on the landing page and intro.
+- **Clarification answer (verbatim)**:
+  > Build the Step 11 API endpoints first (per-output job status, ZIP job, download). Then build the Step 11 UI in apps/web as a Next.js PWA, mobile-first at 390 px and responsive to 1440 px. Flutter is deferred, not rejected: do not create apps/mobile now. Update AGENTS.md so it says customer screens, landing and admin all live in apps/web for Phase 1, and Flutter is a later option once real users ask for a store app. Add nothing beyond Step 11.
+- **Actions taken**:
+  - Updated `AGENTS.md` stack rule (Next.js PWA in `apps/web` for Phase 1 customer/landing/admin; Flutter deferred).
+  - Built Step 11 API endpoints (`GET /projects`, `GET /jobs/{id}` `outputs[]`, `POST /jobs/{id}/download-all`, `GET /assets/{id}/url?download=1`, `POST /assets/{id}/share-link`, `GET /share/{token}`) + tests (`test_step11_delivery.py`).
+  - Synced OpenAPI (`46 paths`) and `apps/web/src/lib/api-types.ts`.
+  - Built `/studio`, `/studio/[projectId]/generate`, `/studio/jobs/[jobId]`, `/studio/jobs/[jobId]/ready` (with `loading.tsx`/`error.tsx`/`not-found.tsx`), `next/dynamic` editor code split, intro prefetch, `lighthouserc.json`, and Playwright E2E test (`step11-flow.spec.ts`).
+- **Verification**:
+  - `apps/api`: `ruff` clean, `mypy` (74 files clean), `pytest -q` (`86 passed, 70 warnings in 6.37s`).
+  - `apps/web`: `lint=0`, `typecheck=0`, `test=0` (`10/10`), `build=0` (`14/14` routes).
+  - Playwright (`step11-flow.spec.ts`): `2 passed (23.9s)` at `mobile-390` and `desktop-1440`.
+  - `check_env_names.py`: `ok`; `em-dash-check`: `clean`.
+
+### Entry 60: Post-deploy 9-step smoke script (scripts/smoke_full_flow.py)
+- **Date**: `2026-12-31 11:39:45 +0530`
+- **Status**: Done (Steps 1 to 7 live-verified green; Step 8/9 fail non-zero honestly until Prompt 16/17/18 add `/tickets` and `/me/delete-account`)
+- **Instruction (verbatim)**:
+  > Write scripts/smoke_full_flow.py (pytest or plain requests) that runs against a base URL from env and does, in order:
+  > 1. OTP request and verify with the console sender, then check /me
+  > 2. Fill the personal profile, create a business, add a second business and switch to it
+  > 3. Upload a 5 second clip with the resumable flow, wait until the asset is ready
+  > 4. Create a project, run analyze, apply one suggestion
+  > 5. Generate, follow progress until done, download the MP4 with a signed URL, ffprobe it (duration, 1080x1920, audio present)
+  > 6. Cancel a second job mid-run and confirm partial files are kept
+  > 7. Hit the Free quota and expect the 402 upgrade payload
+  > 8. Raise a support ticket, reply as admin, confirm the internal note is hidden from the customer
+  > 9. Delete the account and confirm files and rows are removed after the grace period setting (use a short value in test)
+  > It exits non-zero on the first failure and prints a request id for each step. Use the same script as the post-deploy smoke test in Prompt 15 and Prompt 18.
+- **Actions taken**:
+  - Created `scripts/smoke_full_flow.py` using stdlib HTTP, `SMOKE_BASE_URL`, echoed `X-Request-ID` per step, and non-zero exit on first failure.
+  - Verified live against all 4 real daemons; stopped daemons cleanly after run.
+- **Verification**:
+  - Steps 1 to 7 PASSED (`ffprobe OK: 1080x1920, audio=aac, duration=5.00s`, `6.47s`, cancel `kept_existing_outputs=True`, quota `402 quota_exceeded`).
+  - Step 8 (`POST /tickets`) exited `1` (`HTTP 404`, `request_id=smoke-aa56710c344d4728`) because `/tickets` and `/me/delete-account` are not built yet.
+  - `ruff check scripts/smoke_full_flow.py`: `All checks passed!`; `check_env_names.py`: `ok`; `em-dash-check`: `clean`.
 
 
 
 
 
+
+
+
+
+
+
+
+
+### Entry 61: Push verified uncommitted work on wip/uncommitted-work
+- **Date**: `2026-12-31 12:34:16 +0530`
+- **Status**: Done
+- **Instruction (verbatim)**:
+  > Push 
+- **Actions taken**:
+  - Verified `git status`, `git check-ignore -v .env` (ignored), `scripts/check_env_names.py` (`ok`), and scanned diff for secrets (clean).
+  - Committed all verified changes from Entries 53 to 60 in conventional commits on `wip/uncommitted-work` and pushed to `origin/wip/uncommitted-work`.

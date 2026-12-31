@@ -130,6 +130,20 @@ All scoped by `get_current_business` (`X-Business-Id` + PostgreSQL RLS).
 - `POST /projects/{project_id}/generate` (`202` created, `200` duplicate `idempotency_key`): checks idempotency first, then Policy Shield (blocks on latest `result='block'`, `409`), then atomic plan quota (`SELECT ... FOR UPDATE` on `businesses`; `402` when Free 3/month reached; Studio unlimited and `watermark_free=true`). Creates 1 `render_job` and 1 `render_output` per option (`reel_9_16` always on, `square_1_1`, `cover_with_logo`, `srt`, `mp3`, `hindi_version`, `english_version`, 3 `hook_variants`), queues `outbox_events` (`topic="render.job"`), and writes `audit_log` (`export.generate_requested`). Includes reassurance line: `"Nothing posts without your approval. Easy undo anytime."`.
 - `POST /jobs/{job_id}/retry-failed` (`202`): P1-21 targeted retry resetting only `failed` `render_output` rows back to `queued` while keeping `done` outputs intact, enqueueing `outbox_events` with `only_output_ids`.
 
+### Step 10 Policy Shield and Face Lock (`apps/api/app/routers/policy.py`)
+All scoped by `get_current_business` (`X-Business-Id` + PostgreSQL RLS). Configurable rules file at `apps/api/app/policy/rules.json`. `warn` never blocks export; `block` stops `POST /projects/{id}/generate` with `409`.
+- `POST /projects/{project_id}/policy-check` (`200`): checks music licence against `music_tracks`, risky claims (health cures, guaranteed results, unproven organic claims) and customer-blame copy via LLM-free keyword/regex pass (English, Hindi, Gujarati), and Zero-AI Face Lock (flags AI-generated visuals, voice cloning, and TTS narration). Stores a new `policy_checks` row on every run so users can fix and re-check.
+- `GET /projects/{project_id}/policy-check` (`200`): returns the latest saved `policy_checks` row (`404` if none run yet).
+
+### Step 11 delivery, progress, download, share, and Your Studio (`apps/api/app/routers/{projects,jobs,assets}.py`)
+All business-scoped endpoints use `get_current_business` (`X-Business-Id` + PostgreSQL RLS). Storage URLs remain strictly `<= 900` seconds.
+- `GET /projects` (`200`): lists recent non-deleted projects for Your Studio (`P1-23`), indexed on `ix_projects_business_updated`, capped at 50.
+- `GET /jobs/{job_id}` (`200`): now includes per-output `outputs[]` (`id`, `kind`, `variant`, `state`, `asset_id`, `error_code`, `progress_pct`).
+- `POST /jobs/{job_id}/download-all` (`202`): enqueues `outbox_events` (`topic="export.zip_build"`) to build a ZIP in the worker (never inline in the request).
+- `GET /assets/{asset_id}/url?download=1` (`200`): returns `<= 900s` signed URL with `Content-Disposition: attachment; filename="..."`.
+- `POST /assets/{asset_id}/share-link` (`200`): mints a 7-day HMAC-signed opaque share link (`audit_log` `export.share_link_created`) with reassurance `"Nothing posts without your approval. Easy undo anytime."`.
+- `GET /share/{token}` (`307`): resolves valid 7-day token into a fresh `<= 900s` signed storage redirect (`403` on tampered/expired token).
+
 ## OpenAPI contract sync
 Export the FastAPI schema and regenerate TypeScript types for `apps/web`:
 ```bash
