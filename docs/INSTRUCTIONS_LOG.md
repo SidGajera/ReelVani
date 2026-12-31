@@ -1166,3 +1166,110 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
 - **Actions taken**:
   - Verified `git status`, `git check-ignore -v .env` (ignored), `scripts/check_env_names.py` (`ok`), and scanned diff for secrets (clean).
   - Committed all verified changes from Entries 53 to 60 in conventional commits on `wip/uncommitted-work` and pushed to `origin/wip/uncommitted-work`.
+
+### Entry 62: STAGE A verification (prove Prompts 0 to 10)
+- **Date**: `2026-12-31 12:49:31 +0530`
+- **Status**: Done (10/10 Stage A checks PASSED; details and honest limits in `docs/VERIFY_LOG.md`)
+- **Instruction (verbatim)**:
+  > STAGE A: prove Prompts 0 to 10. Fix only. Add no new features.
+  >
+  > Work through this list in order. After each item, run its check and print the result. If a check fails twice, stop and tell me what is failing.
+  >
+  > 1. Fresh install: from a clean clone, install deps, run alembic upgrade head, downgrade one step, upgrade again. Run the apps/api and worker test suites on real PostgreSQL.
+  > 2. Start Redis (Memurai), the outbox dispatcher as a long-running process, and the arq worker. Show all three running.
+  > 3. Replace the stubs: transcribe, analyze and thumbnail must do real work. No task may return not_implemented.
+  > 4. Upload retry: a temporary download or ffprobe failure must retry with backoff. Only a real bad file (size, magic bytes, ffprobe says invalid) marks the upload rejected.
+  > 5. Write scripts/smoke_full_flow.py (plain requests, base URL from env). Steps: OTP sign-in, create business, resumable upload of a 5 second clip, wait until ready, create project, Generate, follow progress, download with the signed URL, ffprobe it (1080x1920, audio present). Exit non-zero on the first failure and print a request id per step.
+  > 6. Run it end to end with the dispatcher and worker running through the API only. No test may call run_render_job directly.
+  > 7. Cancel a second job mid-run, then retry it. Confirm progress events and that partial files are kept.
+  > 8. AI Gateway: turn off the primary provider and show the fallback answers. Turn off every provider and show the rule-based fallback answers.
+  > 9. Policy Shield blocks a test claim. Face Lock flags a TTS asset.
+  > 10. Captions, SRT and loudness tests pass.
+  >
+  > Finish by listing each item as PASS or FAIL with the command output, and update docs/VERIFY_LOG.md.
+
+### Entry 63: Target Phase 1 schema migrations (docs/schema/phase1-schema.sql)
+- **Date**: `2026-12-31 13:10:26 +0530`
+- **Status**: Blocked (waiting for missing `docs/schema/phase1-schema.sql` file and naming/plan-limit confirmation)
+- **Instruction (verbatim)**:
+  > Read AGENTS.md and docs/schema/phase1-schema.sql. The SQL file is the target data model.
+  >
+  > 1. Turn it into Alembic migrations in small steps: people (users, user_sessions, otp_challenges, admins), businesses, assets and content (assets, videos, video_jobs, exports, content_counters), plans and subscriptions (plans, subscriptions, subscription_events, invoices), tickets (ticket_sections, tickets, ticket_messages, ticket_attachments, ticket_events, canned_replies), AI gateway and policy (ai_providers, ai_task_routes, ai_calls partitioned by month, policy_rules), settings and audit (feature_flags, admin_audit_log).
+  > 2. If a table already exists from Prompt 2, write an ALTER migration that adds the missing columns. Do not drop data. Keep the canonical names from Prompt 0.
+  > 3. Also add a device_push_tokens table (user_id, session_id, platform, token, last_seen_at) for the mobile app.
+  > 3b. Roles: add reelvani_admin (separate DATABASE_URL_ADMIN and its own connection pool). It never shares a pool with reelvani_app. RLS settings: app.business_id for business tables, app.user_id for user tables.
+  > 4. Revoke UPDATE and DELETE on admin_audit_log from every role.
+  > 5. users.last_active_at: the API writes to Redis on each request, a worker flushes to PostgreSQL every 5 minutes. Never write it on every request.
+  > 6. content_counters: workers add 1 in the same transaction that finishes the job. The admin profile reads counters, never counts videos or assets.
+  > 7. Seed: plans (free, studio) with the limits from the Plans screen, ticket_sections (account, business, editing, export, ai, billing, policy, other), ai_providers and ai_task_routes (the 8 tasks), feature_flags (signups_open, ai_global, billing_on, maintenance_banner), 3 policy rules.
+  > 8. Tests: RLS isolation for every new table, a user cannot read another user's tickets, customer endpoints never return is_internal messages, one live subscription per user, webhook event id is unique.
+
+### Entry 64: Step 12 Plans, metering, Razorpay PaymentProvider, and webhooks
+- **Date**: `2026-12-31 13:11:16 +0530`
+- **Status**: Done (migration `0008`, API `89 passed`, worker `28 passed`, OpenAPI `50 paths` synced)
+- **Instruction (verbatim)**:
+  > Implement plans and metering. Defaults (change only if Siddharth decides otherwise): Free = 3 videos per month, export carries the Reelvani mark; Studio = unlimited videos, watermark-free 1080p. Prices are placeholders, do not hard-code.
+  > - usage_events appended on each successful generate.
+  > - GET /usage returns used, limit, resets_on.
+  > - Quota check inside POST /generate returns a clear 402 with a friendly upgrade payload.
+  > - Payment: add Razorpay behind a PaymentProvider interface (subscriptions, webhook with signature verification, idempotent webhook handling). Webhook updates subscriptions. No card data touches our servers.
+  > - Feature flag so billing can be switched off during pilot.
+  > Performance add-on: checkout is a short path. Create the payment order in one request, never call the provider inside a DB transaction, confirm only by signed webhook, process webhooks in a worker with idempotency keys, and cache plan data in Redis (invalidate on change). Track checkout start, success and failure rates.
+  > Tests for quota edge cases and webhook replay.
+
+### Entry 65: Audit and verify Step 11 (P1-17 to P1-23, W1-17 to W1-23, Playwright, bundle/LHCI budgets)
+- **Date**: `2026-12-31 13:28:01 +0530`
+- **Status**: Done (wired live `GET /usage` plan default + SSE early-disconnect fallback; `lint=0 typecheck=0 test=0 build=0`, Playwright `2/2 passed`)
+- **Instruction (verbatim)**:
+  > Build designs P1-17 to P1-22 and W1-17 to W1-22.
+  >
+  > - Generate options screen with the output checkboxes and the plan-aware default.
+  > - Progress screen: percentage ring, stage checklist (Checked Policy Shield, Applied your edits, Rendering, Writing captions and cover), per-output bars, 'Keep editing while it renders', cancel dialog. Powered by the SSE endpoint, with polling fallback and reconnect.
+  > - Ready screen: preview, per-file download buttons (signed URLs with Content-Disposition), Download all as a streamed ZIP built by a worker for large sets.
+  > - Share sheet: WhatsApp, Instagram, Facebook, YouTube Shorts, LinkedIn, Telegram, Copy link, More. Use the Web Share API with files where supported, else a signed short link that expires in 7 days. NOTHING posts automatically. Show 'Nothing posts without your approval. Easy undo anytime.'
+  > - Partial success and retry screen.
+  > - Your Studio (P1-23) with recent videos and memory chips.
+  >
+  > Add Playwright end-to-end tests for: upload, edit, generate, progress, download.
+  > Performance add-on: web bundle budget (under 200 KB JS on the first load of intro, auth and Your Studio), code splitting for the editor, server-rendered public pages, prefetch for the next intro slide, Lighthouse CI with mobile score of 90 or more on the landing page and intro.
+
+### Entry 66: Mobile API Readiness (backend + CI only, no UI)
+- **Date**: `2026-12-31 13:38:51 +0530`
+- **Status**: Done (migration `0009`, API `94 passed`, worker `30 passed`, OpenAPI `55 paths` + `ErrorCode` enum synced, CI diff + `dart-dio` job added; details in `docs/VERIFY_LOG.md`)
+- **Instruction (verbatim)**:
+  > MOBILE API READINESS. Fix and test only, no UI.
+  >
+  > 1. Everything under /v1. Add GET /v1/app/config returning {min_app_version, latest_app_version, update_url, maintenance (bool), message}. A request with header X-App-Version below the minimum gets 426 with code app_update_required.
+  > 2. Sessions: every session row stores device_id (client generated UUID), platform, app_version, last_seen_at. Add GET /v1/me/sessions, DELETE /v1/me/sessions/{id}, POST /v1/auth/logout-all. A revoked session returns 401 with code session_revoked.
+  > 3. Push: POST /v1/me/push-tokens (register or update for this session) and DELETE on logout. The worker sends FCM (HTTP v1 API) when a render is done, failed or partly done. The service account file path comes from env FCM_SERVICE_ACCOUNT_FILE (permissions 600, never in git, never in the database). If the env is missing, log it and skip, never fail the job. Remove tokens FCM reports as invalid.
+  > 4. Idempotency-Key header on POST /projects, /generate, /tickets, /businesses, /uploads. Same key and same body returns the first response. Same key and a different body returns 422.
+  > 5. ETag and If-None-Match on GET /me, /businesses, /projects and asset lists. Cursor pagination on every list (default 20, max 50).
+  > 6. DELETE /v1/me (in-app account deletion): asks for OTP re-confirm, starts the grace period from settings, revokes all sessions, schedules purge of files and rows, writes an audit row.
+  > 7. One error format: {code, message, request_id, field_errors?}. Every code is an enum in the OpenAPI spec so the Dart client can switch on it.
+  > 8. CI exports the OpenAPI spec to packages/shared-contracts/openapi.json and fails if it changed without being committed. Add a CI job that generates a Dart client (openapi-generator, dart-dio) into packages/dart_client and fails on error.
+  >
+  > Add tests for each point. Update docs/VERIFY_LOG.md.
+
+### Entry 67: Step 13 Security hardening pass
+- **Date**: `2026-12-31 14:09:04 +0530`
+- **Status**: Done (API `100 passed`, worker `32 passed`, OpenAPI `56 paths`, `docs/SECURITY.md` updated)
+- **Instruction (verbatim)**:
+  > Run a security pass.
+  > - Add rate limits (per IP, per user, per endpoint) with Redis.
+  > - CORS locked to the web origin. Security headers (CSP, HSTS, X-Content-Type-Options, frame-ancestors).
+  > - Validate every request body with strict pydantic models, reject unknown fields.
+  > - Tenant isolation test suite: for every endpoint, user B must get 404 on user A's resources. Re-run every RLS test from rule t4 and confirm CI fails when a tenant table has no policy.
+  > - Signed URL scope and expiry test. Storage bucket private, no public listing.
+  > - Dependency audit (pip-audit, npm audit) in CI. Secret scanning in CI.
+  > - Antivirus scan hook on uploads (ClamAV optional via env).
+  > - Data rights: DELETE /me removes user, assets, and storage objects through a worker; export my data endpoint.
+  > - Write docs/SECURITY.md with threat model summary, the list of tables without business_id and how each is protected (rule t6), every cross-tenant job role (rule t5), and a launch checklist.
+
+### Entry 68: Push Stage A, Step 12, Step 11 upgrade, Mobile API Readiness, and Step 13
+- **Date**: `2026-12-31 14:18:45 +0530`
+- **Status**: Done
+- **Instruction (verbatim)**:
+  > Push
+- **Actions taken**:
+  - Verified `.env` ignored, `scripts/check_env_names.py` (`ok`), and secret pattern scan (clean).
+  - Committed all verified changes in 4 conventional commits on `wip/uncommitted-work` and pushed to `origin/wip/uncommitted-work`.

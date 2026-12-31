@@ -58,11 +58,19 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test
+      - run: npm audit --audit-level=high
 
   repo-checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r apps/api/requirements.txt
+      - name: openapi spec committed and up to date
+        run: |
+          python3 scripts/export_openapi.py
+          git diff --exit-code packages/shared-contracts/openapi.json
       - run: python3 scripts/check_env_names.py
       - name: no hardcoded URLs outside config and urls
         run: |
@@ -78,3 +86,26 @@ jobs:
           ! grep -rEin "sqlite|aiosqlite|sqlite3" apps/api apps/worker apps/web/src apps/web/package.json scripts segments \
             --include='*.py' --include='*.ts' --include='*.tsx' --include='*.txt' --include='*.toml' --include='*.json' --include='*.sh' \
             | grep -vE "app/core/config\.py|tests/test_config\.py" || (echo "sqlite reference found" && exit 1)
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dart-client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: generate Dart dio client from OpenAPI spec
+        uses: docker://openapitools/openapi-generator-cli:v7.10.0
+        with:
+          args: >-
+            generate
+            -i /github/workspace/packages/shared-contracts/openapi.json
+            -g dart-dio
+            -o /github/workspace/packages/dart_client
+            --additional-properties=pubName=reelvani_api,pubVersion=0.1.0

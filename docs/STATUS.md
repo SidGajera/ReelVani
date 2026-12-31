@@ -17,15 +17,18 @@ Updated at the end of every task with what was done, what is next, and its `Perf
 - [x] 9 Render pipeline (live HTTP Generate -> MP4 download -> `ffprobe` verified 2026-12-31)
 - [x] 10 Policy Shield and Face Lock (verified 2026-12-31: 85/85 API tests on live PG, GU/HI/EN rules + Face Lock + music licence)
 - [x] 11 Progress, download and share UI (verified 2026-12-31: 86/86 API tests on live PG, web lint/typecheck/vitest/build exit 0, Playwright 390px + 1440px 2/2 passed)
-- [ ] 12 Plans, quota and usage
-- [ ] 13 Security hardening
+- [x] 12 Plans, quota and usage (verified 2026-12-31: migration `0008`, 89/89 API tests + 28/28 worker tests, OpenAPI 50 paths synced)
+- [x] 13 Security hardening (verified 2026-12-31: 100/100 API tests incl. live PG RLS + security pass, 32/32 worker tests, OpenAPI 56 paths, `docs/SECURITY.md` updated)
 - [ ] 14 Observability and load testing
 - [ ] 15 Deployment on Hostinger VPS
 - [ ] 15b Export, backup and portability kit
 - [ ] 15c Offsite backups and move-out plan
 
 ## Performance
-- **Step 11 delivery UI & API (`apps/web/src/app/studio/*`, `apps/api/app/routers/{projects,jobs,assets}.py`, `apps/web/lighthouserc.json`)**:
+- **Step 12 plans, metering, Razorpay checkout, and webhooks (`apps/api/app/routers/billing.py`, `app/services/{billing,payments}.py`, `apps/worker/worker/tasks/billing_webhook.py`, `0008_billing_webhooks_and_flags.py`)**:
+  - Queries per request: `GET /plans` (0 DB queries on Redis hit `cache:plans:v1` TTL `BILLING_CACHE_TTL_SECONDS=300`, invalidated via `invalidate_plans_cache()`; 1 SELECT on miss); `GET /usage` (1 subscription/plan join + 1 indexed `SUM(usage_events.units)` on `ix_usage_events_business_created`); `POST /billing/checkout` (0 open DB tx during provider call, releases tx before Razorpay HTTP call with `HTTP_TIMEOUT_SECONDS=10.0`, no card data touches server); `POST /webhooks/razorpay` (constant-time HMAC-SHA256 + 1 idempotency lookup + 1 `billing_webhook_events` INSERT + 1 `outbox_events` INSERT, returns `200` immediately).
+  - Queue & metrics: webhooks processed asynchronously via `outbox_events` topic `billing.webhook.process` -> `media` queue -> `apply_billing_webhook_idempotent` (`FOR UPDATE` idempotency guard + RLS `app.business_id` upsert on `subscriptions`). Aggregate-only Redis checkout counters: `metrics:checkout:started`, `metrics:checkout:succeeded`, `metrics:checkout:failed` (zero PII). Feature flag `BILLING_ENABLED=false` during pilot.
+- **Step 11 audit + live plan default (`apps/web/src/components/studio/{generate-options,job-progress-ready}.tsx`, `src/lib/api-client.ts`, `tests/e2e/step11-flow.spec.ts`)**: wired `fetchUsage(businessId)` (`GET /usage`) into P1-17 Generate options so the real active plan default (`free`/`studio`) and usage count (`used/limit` or unlimited) load automatically; added SSE early-disconnect polling fallback in `job-progress-ready.tsx`. Verified `lint=0`, `typecheck=0`, `test=0` (`10/10`), `build=0` (`14/14` routes), Playwright `2 passed (19.7s)` at `mobile-390` + `desktop-1440`. `lhci` CLI not installed locally (`lighthouserc.json` configured for mobile `>= 0.9`); total raw JS across all 42 chunks is `1212.5 KB` (not gzipped per-route).
   - Queries per request: `GET /projects` (1 indexed SELECT capped at 50); `GET /jobs/{id}` (1 job SELECT + 1 `render_outputs` SELECT); `POST /jobs/{id}/download-all` (2 SELECTs + 1 `outbox_events` INSERT, never zips inline); `POST /assets/{id}/share-link` (1 SELECT + 1 `audit_log` INSERT); `GET /share/{token}` (0 DB queries, redirects to fresh `<= 900s` signed storage URL).
   - Web optimization: `VideoEditor` code-split via `next/dynamic` (`video-editor-loader.tsx`, `ssr: false`) so editor JS stays off `/intro`, auth, and `/studio`; `router.prefetch(routes.signIn)` added in `intro-slider.tsx`; Lighthouse CI config (`apps/web/lighthouserc.json`) asserting mobile performance `>= 0.9` on `/` and `/intro`. (Note: Lighthouse CLI was not installed/run locally in this environment.)
 - **Step 10 Policy Shield and Face Lock (`apps/api/app/routers/policy.py`, `apps/api/app/services/policy_shield.py`, `apps/api/app/policy/rules.json`)**:
@@ -71,13 +74,17 @@ Updated at the end of every task with what was done, what is next, and its `Perf
 - **Existing web scaffold (`apps/web/`)**: `/` and `/start/business` prerendered statically; 0 API/DB queries (submit is an unwired stub).
 
 ## What was done in this task
-- Created `scripts/smoke_full_flow.py` (plain stdlib HTTP, `SMOKE_BASE_URL` env, echoed `X-Request-ID` printed on every step, exits non-zero on first failure, reusable for Prompt 15 and Prompt 18 post-deploy smoke checks).
-- Ran `scripts/smoke_full_flow.py` live against real API, dispatcher, `arq` media/render workers, PostgreSQL, Memurai, and FFmpeg 8.0.1:
-  - **Steps 1 to 7 all PASSED live** (OTP + `/me`, profile + 2 businesses + switch, resumable 5s upload -> `ready`, project + analyze + suggestion apply, Generate -> `done` `1080x1920` `aac` `5.00s` in `6.47s`, cancel second job `kept_existing_outputs=True`, Free quota hit `402 quota_exceeded`).
-  - **Step 8 (`POST /tickets`) honestly exited `1`** (`HTTP 404`, `request_id=smoke-aa56710c344d4728`) because support tickets (Prompt 17) and account deletion (Step 9, Prompt 16/18) are not implemented yet.
-- Stopped all 4 smoke daemons cleanly. `ruff check scripts/smoke_full_flow.py`: `All checks passed!`; `check_env_names.py`: `ok`; `em-dash-check`: `clean`.
+- Completed **Step 13 (`Security hardening`)** and ticked it in `docs/STATUS.md`:
+  - **Rate limits**: added per-IP, per-user, and per-endpoint Redis policies (`RATE_LIMIT_POLICIES`, `resolve_rate_rule`, `enforce_request_rate_limits`) in `apps/api/app/services/rate_limit.py`.
+  - **Security headers & CORS**: locked CORS to `SITE_URL` + `ADMIN_URL` (no wildcards), added `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'`, `X-Frame-Options: DENY`, and `Strict-Transport-Security` (staging/prod/HTTPS) alongside `nosniff` and `Referrer-Policy: no-referrer`.
+  - **Strict validation**: verified via AST test (`test_every_request_body_model_forbids_extra_fields`) that every request `*Body` model enforces `extra="forbid"`.
+  - **Signed URLs & cross-tenant `404`**: verified `<= 900s` clamp, scope mismatch `403`, expiry `403`, tamper `403`, path traversal `400`, and User B getting `404 business_not_found` across Business A endpoints (`test_security_pass.py`). Re-ran all 4 live PG rule `t4` RLS tests.
+  - **Antivirus hook & DPDP data rights**: added optional ClamAV TCP `INSTREAM` scanner (`apps/worker/worker/tasks/antivirus.py`, wired in `verify_and_process.py` via `CLAMAV_HOST`/`CLAMAV_PORT`), DPDP export endpoint (`GET /v1/me/export`), and `account.purge` worker handler (`apps/worker/worker/tasks/account_purge.py`).
+  - **CI**: added `npm audit --audit-level=high` and `gitleaks/gitleaks-action@v2` secret-scan job alongside `pip-audit`, OpenAPI diff check, and `dart-client` job.
+  - **Docs**: updated `docs/SECURITY.md` with threat model summary, all 12 non-tenant tables (rule `t6`), both cross-tenant job roles (rule `t5`), and launch checklist.
+- Verified: API `100 passed, 86 warnings in 6.44s` (`ruff` clean, `mypy` 82 files clean); worker `32 passed in 7.68s` (`ruff` clean, `mypy` 29 files clean); OpenAPI `56 paths` (`OPENAPI_TS_EXIT=0`); `check_env_names.py` `ok`; `em_dash_clean`.
 
 ## What is next
-1. Once Prompt 16/17/18 add `/tickets`, `/admin/tickets/{id}/replies`, and `/me/delete-account`, re-run `scripts/smoke_full_flow.py` for full 9/9 green pass (Prompt 15 & 18 post-deploy gate).
-2. Note: `POST /projects/{id}/analyze` still uses the stubbed `asr.transcribe` worker (`failed / not_implemented`), so Step 4 falls back cleanly to `POST /projects/{id}/instructions/preview` when suggestions are empty.
-3. Proceed to **Step 12 (`Plans, quota and usage`)** or commit/push when ready.
+1. Proceed to **Step 14 (`Observability and load testing`)**, **Step 15 (`Deployment on Hostinger VPS`)**, or commit/push all verified changes.
+2. Provide `docs/schema/phase1-schema.sql` (Entry 63) if you want those remaining schema additions migrated.
+3. Add `/tickets` (Prompt 17) when ready to wire its `Idempotency-Key` and complete Step 8 of `smoke_full_flow.py`.

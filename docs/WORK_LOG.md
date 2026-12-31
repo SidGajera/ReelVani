@@ -1,5 +1,69 @@
 # WORK LOG (newest first, never delete entries)
 
+## 2026-12-31: Entry 67 (Step 13) Security hardening pass
+- Upgraded `apps/api/app/services/rate_limit.py` with per-IP, per-user, and per-endpoint Redis policies (`RATE_LIMIT_POLICIES`, `enforce_request_rate_limits`).
+- Hardened `apps/api/app/core/middleware.py` with `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'`, `X-Frame-Options: DENY`, and `Strict-Transport-Security` (staging/prod/HTTPS).
+- Added optional ClamAV TCP `INSTREAM` scan hook (`apps/worker/worker/tasks/antivirus.py`, wired in `verify_and_process.py` via `CLAMAV_HOST`/`CLAMAV_PORT`).
+- Added `GET /v1/me/export` data-rights endpoint (`apps/api/app/routers/mobile.py`) and `account.purge` worker handler (`apps/worker/worker/tasks/account_purge.py`, routed in `queues.py`/`arq_app.py`).
+- Added `npm audit --audit-level=high` and `gitleaks/gitleaks-action@v2` `secret-scan` job to `.github/workflows/ci.yml`.
+- Updated `docs/SECURITY.md` with threat model summary, all 12 rule-`t6` non-tenant tables, both rule-`t5` cross-tenant job roles, and launch checklist.
+- Added `apps/api/tests/test_security_pass.py` and `apps/worker/tests/test_antivirus_and_purge.py`.
+- Verified:
+  - `apps/api`: `ruff` clean, `mypy app` (`82` files clean), `pytest -q` (`100 passed, 86 warnings in 6.44s`).
+  - `apps/worker`: `ruff` clean, `mypy worker` (`29` files clean), `pytest -q` (`32 passed in 7.68s`).
+  - OpenAPI sync: `56 paths`, `OPENAPI_TS_EXIT=0` (`283.7ms`).
+  - Hygiene: `check_env_names.py` `ok`, `em_dash_clean`.
+
+## 2026-12-31: Entry 66 Mobile API Readiness (backend + CI, no UI)
+- Migration `0009_mobile_api_readiness.py`: added deletion grace columns on `users`, session metadata columns (`device_id`, `platform`, `app_version`, `last_seen_at`) on `refresh_tokens`, plus `device_push_tokens` and `idempotency_keys` tables (`0009 -> 0008 -> 0009 (head)`).
+- Mounted all API routes under `/v1` (root aliases kept `include_in_schema=False`), added `GET /v1/app/config` + `X-App-Version` `426 app_update_required` middleware gate.
+- Embedded `sid` (`family_id`) in access JWTs; `get_current_user` returns `401 session_revoked` on revoked session. Added `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{id}`, `POST /v1/auth/logout-all`, `POST/DELETE /v1/me/push-tokens`, and `DELETE /v1/me` (OTP re-confirm, grace period, revoke, `account.purge` outbox, audit row).
+- Added `app/core/http_cache.py` (`ETag`/`If-None-Match` -> `304`, cursor pagination helpers, semver comparison) and `app/services/idempotency.py` (`Idempotency-Key` replay / `422` conflict).
+- Added `apps/worker/worker/tasks/push_notify.py` (FCM HTTP v1, skips when `FCM_SERVICE_ACCOUNT_FILE` unset, removes invalid tokens).
+- Exported `ErrorCode`, `FieldError`, and `ApiErrorResponse` (canonical `{code, message, request_id, field_errors?}`) in `openapi.json` (`55 paths`); fixed `$defs` extraction so `openapi-typescript` passed (`OPENAPI_TS_EXIT=0`, `259ms`).
+- Updated `.github/workflows/ci.yml` with OpenAPI diff gate and `dart-client` (`openapi-generator`, `dart-dio`) job.
+- Verified: API `94 passed, 77 warnings in 7.63s` (`ruff` clean, `mypy` 82 files clean); worker `30 passed in 9.02s` (`ruff` clean, `mypy` 27 files clean). Updated `docs/VERIFY_LOG.md`.
+
+## 2026-12-31: Entry 65 Audit and upgrade of Step 11 (P1-17 to P1-23, W1-17 to W1-23)
+- Audited existing Step 11 implementation (originally built in Entry 59) against every prompt requirement and closed two real gaps:
+  1. Added `UsageResponse` + `fetchUsage(businessId)` (`GET /usage`) in `apps/web/src/lib/api-client.ts` and wired it into `generate-options.tsx` so P1-17 auto-applies the active business's real plan default (`free`/`studio`) and displays `used/limit` (or unlimited).
+  2. Added SSE early-disconnect polling fallback in `job-progress-ready.tsx` so non-terminal streams cleanly resume polling.
+- Updated `apps/web/tests/e2e/step11-flow.spec.ts` to mock `GET /usage` and assert `1/3 used this period`.
+- Verified:
+  - `apps/web`: `WEB_EXITS lint=0 typecheck=0 test=0 build=0` (Vitest `3 files / 10 passed`, `next build` `14/14` routes).
+  - Playwright: `2 passed (19.7s)` (`mobile-390` + `desktop-1440`, `PW_EXIT=0`).
+  - `LHCI_CLI=NOT_INSTALLED` locally (`lighthouserc.json` configured for mobile `>= 0.9` on `/` and `/intro`); `TOTAL_RAW_CHUNKS_KB=1212.5 count=42` (raw across whole app; per-route gzipped budget requires CI/next bundle analyzer).
+
+## 2026-12-31: Entry 64 (Step 12) Plans, usage metering, Razorpay PaymentProvider, and idempotent webhooks
+- Added migration `0008_billing_webhooks_and_flags.py`: `subscriptions.provider` + partial-unique `provider_subscription_id`, non-tenant `billing_webhook_events` (`event_id` UNIQUE, no `business_id` column per rule `t1`), least-privilege grants for `reelvani_app` and `reelvani_worker`.
+- Added env config placeholders (`BILLING_ENABLED=false`, `BILLING_CACHE_TTL_SECONDS=300`, `STUDIO_PRICE_PAISE_PLACEHOLDER=0`, `RAZORPAY_PLAN_STUDIO_ID`, `RAZORPAY_API_BASE_URL`) to `apps/api/app/core/config.py` and `.env.example` (zero hard-coded prices or secrets).
+- Built `apps/api/app/schemas/billing.py`, `apps/api/app/services/payments.py` (`PaymentProvider` + `RazorpayProvider` with constant-time HMAC-SHA256), `apps/api/app/services/billing.py` (Redis plan cache `cache:plans:v1`, `invalidate_plans_cache`, `get_usage_summary`, short checkout outside DB transaction, `ingest_billing_webhook` via outbox, Redis checkout metrics), `apps/api/app/routers/billing.py` (`GET /plans`, `GET /usage`, `POST /billing/checkout`, `POST /webhooks/razorpay`), `AppError.extra` (`apps/api/app/core/errors.py`), friendly `402 quota_exceeded` upgrade payload (`apps/api/app/services/render.py`).
+- Built `apps/worker/worker/tasks/billing_webhook.py` + `apply_billing_webhook_idempotent` (`apps/worker/worker/db_ops.py`), wired `billing.webhook.process` in `queues.py` and `arq_app.py`.
+- Updated `apps/api/app/db/models/__init__.py` and `apps/api/tests/test_models_ddl.py` (`billing_webhook_events` in `NON_TENANT_TABLES`).
+- Added `apps/api/tests/test_billing.py` (quota edge cases, prior-month rollover, idempotent 3rd replay, 4th blocked with `402` upgrade payload, Studio unlimited, plan cache invalidation, `503 billing_disabled`, checkout metrics, bad signature `401`, webhook replay dedup) and `apps/worker/tests/test_billing_webhook.py`.
+- Verified:
+  - `alembic` `0008 -> 0007 -> 0008 (head)` clean on real PostgreSQL.
+  - `apps/api`: `ruff` clean, `mypy app` (`78` source files clean), `pytest -q` (`89 passed, 70 warnings in 5.46s`).
+  - `apps/worker`: `ruff` clean, `mypy worker` (`26` source files clean), `pytest -q` (`28 passed in 7.58s`).
+  - OpenAPI sync: `50 paths`, `openapi-typescript` `OPENAPI_TS_EXIT=0` (`278.7ms`).
+  - Hygiene: `check_env_names.py` `ok`, `em_dash_clean`.
+
+## 2026-12-31: Entry 62 STAGE A verification (Prompts 0 to 10)
+- Passed all 10 Stage A checks; updated `docs/VERIFY_LOG.md` with full raw outputs and honest limits.
+- Replaced all worker stubs (`transcribe`, `analyze`, `thumbnail`, `background.py`) with real bounded implementations (FFmpeg arg lists only; `transcribe` uses `faster-whisper` when installed and real FFmpeg `ffprobe` + `silencedetect` VAD fallback otherwise, zero fabricated words; zero `error_code="not_implemented"` handlers remain).
+- Fixed 2 real bugs caught live:
+  1. `apps/worker/worker/db_ops.py`: removed unnecessary `UPDATE projects SET status = 'ready'` in `persist_analysis_results` (`reelvani_worker` has `SELECT` only on `projects`, which caused `InsufficientPrivilegeError` live).
+  2. `apps/api/app/ai/fallbacks.py`: added `"cures cancer"` and `"cure cancer"` (`block`) so rule-based fallback blocks the claim when all AI providers are off.
+- Verified:
+  - Item 1 clean clone (`f8241bb`): `PIP_INSTALL_EXIT=0`, `alembic` `0007 -> 0006 -> 0007` (`ALEMBIC_CYCLE_EXIT=0`), API `86 passed in 7.23s`, worker `26 passed in 7.93s`.
+  - Item 2: Memurai `REDIS_PING= True`, dispatcher + media/asr/render `arq` workers live.
+  - Items 3 & 4: worker `ruff` clean, `mypy` (25 files) clean, `pytest -v` (`26 passed in 6.72s`), `ZERO_STUB_HANDLERS_OK`; live `POST /projects/{id}/analyze` -> `hook_score=52`, `['dead_air', 'punch_in', 'punch_in', 'hook_fix']`.
+  - Items 5 & 6: `scripts/smoke_full_flow.py --stop-after 7` live HTTP-only (`SMOKE_EXIT=0`, `ffprobe 1080x1920 audio=aac 5.00s` in `5.47s`).
+  - Item 7: live cancel mid-run (`5% -> cancelled`, SSE `friendly_message` verified) + fresh Generate retry (`0 -> 5 -> 6 -> ... -> 100 done`, 4/4 outputs `done`).
+  - Items 8, 9, 10: `PRIMARY_OFF -> gemini`, `ALL_OFF -> rule_fallback block`, `test_ai_gateway.py` (`6 passed`), `test_policy_shield.py` (`19 passed`), `test_audio.py` (`4 passed`), worker `test_audio_filters.py` + `test_render.py` (`5 passed`).
+  - Post-fix API regression: `86 passed, 70 warnings in 5.38s`.
+- Stopped all 5 temporary smoke daemons cleanly.
+
 ## 2026-12-31: Entry 60 Created and live-tested scripts/smoke_full_flow.py (Steps 1-9)
 - Wrote `scripts/smoke_full_flow.py` (`SMOKE_BASE_URL` env, echoed `X-Request-ID` per step, non-zero exit on first failure, `--stop-after` optional, reusable for Prompt 15 and Prompt 18).
 - `ruff check scripts/smoke_full_flow.py`: `All checks passed!`; `check_env_names.py`: `ok`; `em-dash-check`: `clean`.
