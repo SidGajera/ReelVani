@@ -34,6 +34,8 @@
 | `ai_provider_settings` | Admin on/off flags per provider (keys in env `600`) | Read-only for AI Gateway; writable only by audited admin endpoints |
 | `prompt_templates` | Versioned AI prompt templates | Read-only for AI Gateway; writable only by audited admin endpoints |
 | `music_tracks` | Licensed background music catalog (`licence_id` required) | Read-only (`SELECT`) for app and worker |
+| `waitlist_entries` | Public pre-launch waitlist signups (phone/email, plain consent, hashed dedupe) | `POST /v1/waitlist` (honeypot + rate limit); readable/CSV-exportable only by `super_admin` in `/admin-api/waitlist` |
+| `marketing_events` | Cookie-free first-party marketing analytics (`page_view`, `cta_click`, `waitlist_submit`) | Write-only from `POST /v1/analytics/event` (no cookies, no PII, no IP stored) |
 
 ### Cross-tenant job roles (rule t5: no `bypassrls` inside the app)
 - **`reelvani_outbox`**: Outbox dispatcher role (`NOSUPERUSER NOBYPASSRLS`, no DDL). Narrow policy `outbox_events_dispatcher_rw` on `outbox_events` only (`0004_outbox_dispatcher_policy.py`).

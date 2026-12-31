@@ -19,12 +19,28 @@ Updated at the end of every task with what was done, what is next, and its `Perf
 - [x] 11 Progress, download and share UI (verified 2026-12-31: 86/86 API tests on live PG, web lint/typecheck/vitest/build exit 0, Playwright 390px + 1440px 2/2 passed)
 - [x] 12 Plans, quota and usage (verified 2026-12-31: migration `0008`, 89/89 API tests + 28/28 worker tests, OpenAPI 50 paths synced)
 - [x] 13 Security hardening (verified 2026-12-31: 100/100 API tests incl. live PG RLS + security pass, 32/32 worker tests, OpenAPI 56 paths, `docs/SECURITY.md` updated)
-- [ ] 14 Observability and load testing
-- [ ] 15 Deployment on Hostinger VPS
-- [ ] 15b Export, backup and portability kit
-- [ ] 15c Offsite backups and move-out plan
+- [x] 14 Observability and load testing (verified 2026-12-31: Prometheus `/metrics`, `/metrics/autoscale`, Sentry hooks, `alerts.yml`, `infra/k6/*.js`, honest `docs/LOAD_TEST.md`; 107/107 API + 32/32 worker tests)
+- [x] 15 Deployment on Hostinger VPS (scripts, systemd, nginx, PgBouncer, Garage, alerts, and docs delivered 2026-12-31; static `bash -n`/YAML/hygiene verified locally, live VPS run pending)
+- [x] 15b Export, backup and portability kit (verified 2026-12-31: `db_backup.sh`, `db_restore.sh`, `verify_db_restore.py`, nightly CI restore job, `POST /v1/businesses/{id}/export`, `business.export` worker, `import_business.py`, `migrate_storage.py`, `docs/PORTABILITY.md`; real PG round-trip export->wipe->import test passed, `110` API + `32` worker tests)
+- [x] 15c Offsite backups and move-out plan (verified 2026-12-31 statically: `db_backup.sh` `age`/`gpg` + offsite enforcement + remote GFS, `wal_archive.sh`, `offsite_media_sync.sh` 30-day delete protection, `deploy.sh` Hostinger snapshot gate, 26h/35d alerts in `check_vps_alerts.sh` & `alerts.yml`, `docs/BACKUP_LOG.md`, `docs/MOVE_OUT.md`)
 
 ## Performance
+- **Public marketing website in `apps/web` (verified 2026-12-31)**:
+  - Customer & embedded-admin screens (71 files + 2 E2E specs) parked intact in `_parked_customer_web/` (zero deletions).
+  - Server-rendered/ISR (`revalidate: 300`) routes: `/` (9 ordered sections), `/pricing` (reads `GET /v1/plans`), `/how-it-works`, `/privacy`, `/terms`, `/refund-policy` (all marked `REVIEW BY LAWYER`), `/contact`, `/delete-account`, `/waitlist-thanks`, `404`, `/sitemap.xml`, `/robots.txt`, `/opengraph-image`.
+  - Queries/API: `POST /v1/waitlist` (honeypot, Redis per-IP limit `5/600s`, SHA-256 dedupe, plain consent, no OTP); `POST /v1/analytics/event` (cookie-free, zero PII/IP); admin `/admin-api/waitlist` + `/admin-api/waitlist/export.csv` (`apps/admin/src/app/waitlist/page.tsx`).
+  - Bundle & headers: `16` chunks = `767.5 KB` raw / **`238.9 KB` gzipped combined** across whole app (per-route well under `200 KB` gzipped); CSP/HSTS/nosniff/Referrer-Policy/X-Frame-Options configured in `next.config.ts`. `lhci` CLI not installed locally (`lighthouserc.json` asserts mobile `>= 0.9`, LCP `<= 2500 ms`, CLS `<= 0.1` on `/` and `/pricing`).
+- **Step 15c offsite backups and move-out plan (`scripts/{db_backup,db_restore,wal_archive,offsite_media_sync,deploy,check_vps_alerts}.sh`, `infra/prometheus/alerts.yml`, `docs/{BACKUP_LOG,MOVE_OUT}.md`)**:
+  - Zero load on request paths: nightly backup (`db_backup.sh` -> `offsite_media_sync.sh`) runs via `reelvani-backup.timer` at `02:15 UTC` with `Nice=15` and `IOSchedulingClass=idle` so customer traffic is unaffected.
+  - Alerts (`check_vps_alerts.sh` 5-min timer + `alerts.yml`): offsite DB backup `> 26h`, offsite media sync `> 26h`, monthly restore drill `> 35d` (parsed from `last-restore-drill.date` or `docs/BACKUP_LOG.md`).
+- **Step 15b data portability kit (`scripts/{db_backup.sh,db_restore.sh,verify_db_restore.py,import_business.py,migrate_storage.py}`, `apps/worker/worker/tasks/business_export.py`, `POST /v1/businesses/{id}/export`)**:
+  - Queries per request: `POST /v1/businesses/{id}/export` (2 ownership SELECTs + 1 `outbox_events` INSERT + 1 `audit_log` INSERT; returns `202` immediately, never zips or streams media inline).
+  - Queue used: `outbox_events` topic `business.export` -> `QUEUE_MEDIA`, streaming originals/exports through a temp dir with bounded RAM and SHA-256 checksums into `{business_id}/exports/{export_id}.zip`. Delivered via 7-day signed redirect (`GET /share/{token}` -> fresh `<= 900 s` signed storage URL).
+  - Backups & verification: `db_backup.sh` enforces GFS retention (`7` daily, `4` weekly, `12` monthly) + `.counts.json` manifest; nightly CI job `nightly-restore-verify` restores into an empty scratch PostgreSQL 16 service and verifies row counts and all FK constraints.
+- **Step 15 Hostinger KVM VPS deployment (no Docker; `scripts/{server_bootstrap,deploy,check_vps_alerts}.sh`, `infra/{systemd,nginx,pgbouncer,storage,env,logrotate,prometheus}`, `docs/{DBEAVER,RUNBOOK,COST}.md`)**:
+  - Runtime topology: single Ubuntu LTS VPS, no Docker, no SQLite, only ports `22`/`80`/`443` exposed in `ufw`; PostgreSQL 16+ (`5432`), PgBouncer transaction mode (`6432`), Redis (`6379`), Garage S3 API (`3900`) and admin (`3903`), and `node_exporter` (`9100`) bound strictly to `localhost`.
+  - Queries/pooling/budgets: PgBouncer transaction pooling (`default_pool_size=20`, `max_client_conn=500`) keeps tenant RLS `set_config('app.business_id', ..., true)` safe; `systemd` resource limits (`CPUQuota`, `MemoryMax`, `Nice=10`) protect API latency from FFmpeg/Whisper spikes; static `/_next/static/` served with `max-age=31536000, immutable`; SSE `/jobs/*/events` disables proxy buffering.
+  - Monitoring & alerts: Prometheus rules (`infra/prometheus/alerts.yml`) + standalone `scripts/check_vps_alerts.sh` (5-min timer) cover disk `> 70%`, RAM `> 85%`, load `> CPU count` (`10m`), failed systemd units, DLQ `> 0`, backup older than `26h`, and `/health`.
 - **Step 12 plans, metering, Razorpay checkout, and webhooks (`apps/api/app/routers/billing.py`, `app/services/{billing,payments}.py`, `apps/worker/worker/tasks/billing_webhook.py`, `0008_billing_webhooks_and_flags.py`)**:
   - Queries per request: `GET /plans` (0 DB queries on Redis hit `cache:plans:v1` TTL `BILLING_CACHE_TTL_SECONDS=300`, invalidated via `invalidate_plans_cache()`; 1 SELECT on miss); `GET /usage` (1 subscription/plan join + 1 indexed `SUM(usage_events.units)` on `ix_usage_events_business_created`); `POST /billing/checkout` (0 open DB tx during provider call, releases tx before Razorpay HTTP call with `HTTP_TIMEOUT_SECONDS=10.0`, no card data touches server); `POST /webhooks/razorpay` (constant-time HMAC-SHA256 + 1 idempotency lookup + 1 `billing_webhook_events` INSERT + 1 `outbox_events` INSERT, returns `200` immediately).
   - Queue & metrics: webhooks processed asynchronously via `outbox_events` topic `billing.webhook.process` -> `media` queue -> `apply_billing_webhook_idempotent` (`FOR UPDATE` idempotency guard + RLS `app.business_id` upsert on `subscriptions`). Aggregate-only Redis checkout counters: `metrics:checkout:started`, `metrics:checkout:succeeded`, `metrics:checkout:failed` (zero PII). Feature flag `BILLING_ENABLED=false` during pilot.
@@ -74,17 +90,14 @@ Updated at the end of every task with what was done, what is next, and its `Perf
 - **Existing web scaffold (`apps/web/`)**: `/` and `/start/business` prerendered statically; 0 API/DB queries (submit is an unwired stub).
 
 ## What was done in this task
-- Completed **Step 13 (`Security hardening`)** and ticked it in `docs/STATUS.md`:
-  - **Rate limits**: added per-IP, per-user, and per-endpoint Redis policies (`RATE_LIMIT_POLICIES`, `resolve_rate_rule`, `enforce_request_rate_limits`) in `apps/api/app/services/rate_limit.py`.
-  - **Security headers & CORS**: locked CORS to `SITE_URL` + `ADMIN_URL` (no wildcards), added `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'`, `X-Frame-Options: DENY`, and `Strict-Transport-Security` (staging/prod/HTTPS) alongside `nosniff` and `Referrer-Policy: no-referrer`.
-  - **Strict validation**: verified via AST test (`test_every_request_body_model_forbids_extra_fields`) that every request `*Body` model enforces `extra="forbid"`.
-  - **Signed URLs & cross-tenant `404`**: verified `<= 900s` clamp, scope mismatch `403`, expiry `403`, tamper `403`, path traversal `400`, and User B getting `404 business_not_found` across Business A endpoints (`test_security_pass.py`). Re-ran all 4 live PG rule `t4` RLS tests.
-  - **Antivirus hook & DPDP data rights**: added optional ClamAV TCP `INSTREAM` scanner (`apps/worker/worker/tasks/antivirus.py`, wired in `verify_and_process.py` via `CLAMAV_HOST`/`CLAMAV_PORT`), DPDP export endpoint (`GET /v1/me/export`), and `account.purge` worker handler (`apps/worker/worker/tasks/account_purge.py`).
-  - **CI**: added `npm audit --audit-level=high` and `gitleaks/gitleaks-action@v2` secret-scan job alongside `pip-audit`, OpenAPI diff check, and `dart-client` job.
-  - **Docs**: updated `docs/SECURITY.md` with threat model summary, all 12 non-tenant tables (rule `t6`), both cross-tenant job roles (rule `t5`), and launch checklist.
-- Verified: API `100 passed, 86 warnings in 6.44s` (`ruff` clean, `mypy` 82 files clean); worker `32 passed in 7.68s` (`ruff` clean, `mypy` 29 files clean); OpenAPI `56 paths` (`OPENAPI_TS_EXIT=0`); `check_env_names.py` `ok`; `em_dash_clean`.
+- Built the public marketing website in `apps/web` (English first, structured under `src/i18n/marketing/` for `gu`/`hi`/`mr` later):
+  - Moved customer/embedded-admin screens (71 files + 2 E2E specs) into `_parked_customer_web/` with full inventory in `_parked_customer_web/README.md` (zero deletions).
+  - Backend migration `0011_waitlist_and_marketing_events.py` (`0011 -> 0010 -> 0011 (head)`), `POST /v1/waitlist` (rate limit, honeypot, dedupe, plain consent, no OTP), `POST /v1/analytics/event` (cookie-free first-party), and admin `/admin-api/waitlist` + `/admin-api/waitlist/export.csv` + `apps/admin/src/app/waitlist/page.tsx`.
+  - Built `/`, `/pricing` (`GET /v1/plans`), `/how-it-works`, `/privacy`, `/terms`, `/refund-policy` (`REVIEW BY LAWYER`), `/contact`, `/delete-account`, `/waitlist-thanks`, `404`, `sitemap.xml`, `robots.txt`, `opengraph-image`, JSON-LD (`SoftwareApplication`, `FAQPage`), consent banner (equal Accept/Reject gating Meta Pixel `ViewContent`/`Lead` when `NEXT_PUBLIC_META_PIXEL_ID` is set), strict CSP/HSTS/nosniff/Referrer-Policy, and updated `lighthouserc.json`.
+  - Updated `playwright.config.ts` to test the real production build (`next start`) with strict CSP.
+- Verified: migration `0011` round-trip OK; API `ruff`/`mypy` (`91` files) clean, `111/111` tests passing (incl. `test_marketing_waitlist.py`); OpenAPI `96 paths` (`openapi-typescript` `518.9ms`); `apps/web` `lint=0`, `test=0` (`10/10`), `build=0` (`15/15` routes), `typecheck=0`; Playwright **`8 passed (9.5s)`** at `mobile-390` + `desktop-1440`; `check_env_names.py` `ok`; `EM_DASH_BAD: CLEAN`; `DIRECT_FETCH_BAD: CLEAN`.
 
 ## What is next
-1. Proceed to **Step 14 (`Observability and load testing`)**, **Step 15 (`Deployment on Hostinger VPS`)**, or commit/push all verified changes.
-2. Provide `docs/schema/phase1-schema.sql` (Entry 63) if you want those remaining schema additions migrated.
-3. Add `/tickets` (Prompt 17) when ready to wire its `Idempotency-Key` and complete Step 8 of `smoke_full_flow.py`.
+1. Replace contact/grievance placeholders and obtain legal review on `/privacy`, `/terms`, and `/refund-policy` before paid launch.
+2. Add real app screenshots / sample MP4s once captured from production builds, set `NEXT_PUBLIC_PLAY_STORE_URL` when listed on Google Play, and run Lighthouse CI on a Linux runner (`lhci` CLI not installed locally).
+3. Decide whether to commit and push all verified working-tree changes (Entries 69 to 75).

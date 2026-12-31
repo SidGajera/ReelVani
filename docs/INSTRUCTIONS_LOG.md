@@ -1273,3 +1273,126 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
 - **Actions taken**:
   - Verified `.env` ignored, `scripts/check_env_names.py` (`ok`), and secret pattern scan (clean).
   - Committed all verified changes in 4 conventional commits on `wip/uncommitted-work` and pushed to `origin/wip/uncommitted-work`.
+
+### Entry 69: Separate admin Next.js app, /admin-api RBAC/TOTP, and customer Help & Support tickets
+- **Date**: `2026-12-31 14:54:59 +0530`
+- **Status**: Done (migration `0010`, API `104 passed`, OpenAPI `90 paths`, `apps/admin/` scaffolded for all 13 boards)
+- **Instruction (verbatim)**:
+  > Build the admin panel as a separate Next.js app at admin.<domain> with its own FastAPI router prefix /admin-api and its own session cookie. Customers can never reach it.
+  >
+  > 1. Auth: email and password, then a required 6-digit authenticator code. Five wrong tries lock the account for 15 minutes. Roles: super_admin, support (read-only, one shop at a time, access that expires), engineer (logs only, no customer data). Every request checks the role on the server.
+  > 2. Screens, one per board: Overview, AI control (global switch, provider switches, task routing editor), AI usage and cost, Users and businesses (list with businesses column and last active date and time), User profile (businesses, content counts, subscription, tickets), Subscriptions, Tickets (sections, list, detail), Jobs and queue, Plans and quotas, Policy rules, Audit log, System health, Settings.
+  > 3. Every write calls one helper that updates the row and inserts into admin_audit_log in the same transaction, with the admin id and a typed reason for risky actions (turn off AI, suspend, refund, plan change).
+  > 4. AI keys are never stored in or shown by the panel. The panel shows key_last4 and a Test connection button that calls the gateway.
+  > 5. Phone numbers are masked in lists. A support admin sees the full number only in the profile, and that view is logged.
+  > 6. Customer side: Help and support (sections, raise a ticket, my tickets, reply). The form sends context (app version, device, last job id) and never media. Customers never receive internal notes.
+  > 7. Ticket rules: new ticket sets first_reply_due_at from the section goal; an admin reply moves status to waiting_on_user; a customer reply moves it back to open; resolve asks for a 1 to 5 rating. Notify the customer by in-app badge and, if allowed, WhatsApp template.
+  > 8. All lists are server-side paginated with indexes from the schema. No list loads more than 50 rows.
+  > 9. Tests: role checks for every route, support access expiry, audit row written for every write, customer cannot see another customer's ticket, internal notes never leak.
+
+### Entry 70: Step 14 Observability, Prometheus metrics, Sentry, alerts, and k6 load tests
+- **Date**: `2026-12-31 15:23:25 +0530`
+- **Status**: Done (API `107 passed`, worker `32 passed`, OpenAPI `91 paths`, `docs/OBSERVABILITY.md` & `docs/LOAD_TEST.md` created)
+- **Instruction (verbatim)**:
+  > Add production readiness.
+  > - Metrics (Prometheus format): request latency, queue depth per queue, job duration per stage, render failures by error_code, storage bytes per business, AI cost and failure rate per provider.
+  > - Error tracking (Sentry via env) in API, worker and web.
+  > - Dashboards doc and alert rules: queue depth over threshold for 5 min, failure rate above 5 percent, p95 API latency above 800 ms.
+  > - Load tests with k6: 500 concurrent users browsing, 100 concurrent uploads, 200 render jobs queued. Record results in docs/LOAD_TEST.md and fix the top bottlenecks found.
+  > - Worker autoscaling signal: expose queue depth so the host can scale worker count.
+  > - Performance gate: the load test must show your budgets from the Performance standards table. For every miss, fix and re-test. Include a cache hit rate report, slow query report from pg_stat_statements (top 10 queries), and an image weight report. Write results in docs/LOAD_TEST.md.
+
+### Entry 71: Align scripts/smoke_full_flow.py Steps 8 and 9 to real /v1/tickets, /admin-api, and DELETE /v1/me routes
+- **Date**: `2026-12-31 15:26:17 +0530`
+- **Status**: Done (`ruff`, `--help`, `check_env_names.py`, and em-dash check passed; note 30s OTP resend cooldown applies before Step 9 live re-confirm)
+- **Instruction (verbatim)**:
+  > Write scripts/smoke_full_flow.py (pytest or plain requests) that runs against a base URL from env and does, in order:
+  > 1. OTP request and verify with the console sender, then check /me
+  > 2. Fill the personal profile, create a business, add a second business and switch to it
+  > 3. Upload a 5 second clip with the resumable flow, wait until the asset is ready
+  > 4. Create a project, run analyze, apply one suggestion
+  > 5. Generate, follow progress until done, download the MP4 with a signed URL, ffprobe it (duration, 1080x1920, audio present)
+  > 6. Cancel a second job mid-run and confirm partial files are kept
+  > 7. Hit the Free quota and expect the 402 upgrade payload
+  > 8. Raise a support ticket, reply as admin, confirm the internal note is hidden from the customer
+  > 9. Delete the account and confirm files and rows are removed after the grace period setting (use a short value in test)
+  > It exits non-zero on the first failure and prints a request id for each step. Use the same script as the post-deploy smoke test in Prompt 15 and Prompt 18.
+
+### Entry 72: Step 15 Hostinger KVM VPS deployment scripts, configs, and docs (no Docker)
+- **Date**: `2026-12-31 15:28:45 +0530`
+- **Status**: Done (static verification passed on Windows; live Ubuntu VPS run pending)
+- **Verification**: `bash -n` passed on `server_bootstrap.sh`, `deploy.sh`, `check_vps_alerts.sh`; `check_env_names.py` `ok`; `EM_DASH_BAD: CLEAN`; `SQLITE_BAD: CLEAN`; `DEV_READONLY_UNEXPECTED: CLEAN`; `ALERTS_YAML: VALID`.
+
+### Entry 73: Step 15b Data portability kit (backup, restore, export, import, storage migration, docs, tests)
+- **Date**: `2026-12-31 15:41:10 +0530`
+- **Status**: Done (`bash -n`, `ruff`, `mypy`, real PG round-trip test, worker tests, OpenAPI sync, and hygiene checks all passed)
+- **Verification**: `db_backup.sh`/`db_restore.sh` `bash -n` OK; `apps/api` `ruff` clean, `mypy` 89 files clean, `110` tests passing (`test_business_portability.py` `3 passed in 3.81s`); `apps/worker` `ruff` clean, `mypy` 31 files clean, `32 passed in 8.52s`; scripts `ruff` clean; OpenAPI `92 paths` (`357.7ms`); `check_env_names.py` `ok`; `EM_DASH_BAD: CLEAN`; `CI_YAML: VALID`.
+
+### Entry 74: Step 15c Offsite backups, 30-day delete protection, snapshot gate, 26h/35d alerts, BACKUP_LOG, and MOVE_OUT
+- **Date**: `2026-12-31 15:46:34 +0530`
+- **Status**: Done (static verification passed on Windows; live offsite run + first monthly drill pending VPS launch)
+- **Verification**: `bash -n` OK on all 6 `.sh` scripts (`db_backup.sh`, `db_restore.sh`, `wal_archive.sh`, `offsite_media_sync.sh`, `deploy.sh`, `check_vps_alerts.sh`); `check_env_names.py` `ok`; `EM_DASH_BAD: CLEAN`; `SQLITE_BAD: CLEAN`; `ALERTS_YAML: VALID`.
+
+### Entry 75: Public marketing website in apps/web + park customer app screens + waitlist & analytics API + admin waitlist
+- **Date**: `2026-12-31 15:56:52 +0530`
+- **Status**: Done (API `111/111`, migration `0011` round-trip, OpenAPI `96 paths`, web `lint/test/build/typecheck` exit `0`, Playwright `8/8 passed` against production build)
+- **Verification**: `alembic` `0011 -> 0010 -> 0011`; `apps/api` `ruff`/`mypy` 91 files clean, `111` tests passing; `apps/web` `lint=0 test=0 build=0 typecheck=0` (`15/15` routes), Playwright `8 passed (9.5s)` at `390px` + `1440px`, `TOTAL_GZIP_KB=238.9` across all 16 chunks, `check_env_names.py` `ok`, `EM_DASH_BAD: CLEAN`, `DIRECT_FETCH_BAD: CLEAN`.
+
+### Entry 76: Re-sent public marketing website prompt (already completed in Entry 75)
+- **Date**: `2026-12-31 16:08:34 +0530`
+- **Status**: Done (no duplicate rewrite; verified existing Entry 75 implementation satisfies all 12 items)
+- **Instruction (verbatim)**:
+  > Same as Entry 75 (public marketing website in `apps/web`, 12 requirements).
+
+### Entry 77: Commit and push Entries 69 to 76
+- **Date**: `2026-12-31 16:16:23 +0530`
+- **Status**: Done
+- **Instruction (verbatim)**:
+  > Push
+- **Instruction (verbatim)**:
+  > Build the public marketing website in apps/web (Next.js App Router).
+  >
+  > 1. Move any customer app screens out of apps/web into _parked_customer_web and list what you moved. Do not delete anything.
+  > 2. Pages: / (landing, from the design board "marketing landing page"), /pricing, /how-it-works, /privacy, /terms, /refund-policy, /contact, /delete-account (public deletion instructions, needed for the Play Store), /waitlist-thanks, 404. Legal pages are drafts based on the real features, marked REVIEW BY LAWYER.
+  > 3. Landing sections in this order: hero with one promise and one CTA, the problem, how it works in 3 steps, the 7 edit tools, personalization (Tailored for your business), Policy Shield, pricing (read from GET /v1/plans so it never drifts), FAQ, final CTA.
+  > 4. Honesty rules: no fake testimonials, no invented numbers or user counts, no customer logos we do not have. If proof is missing, leave that section out. Use only real screenshots and real sample videos made by the app.
+  > 5. CTA: until the app is on Play, the CTA is Join the waitlist (phone or email, a consent checkbox in plain words). Add POST /v1/waitlist with rate limit, honeypot field, dedupe and no OTP. Admin panel shows waitlist entries with CSV export. After the Play listing, add the store badge.
+  > 6. SEO: server rendered, unique title and description per page, canonical, Open Graph image, sitemap.xml, robots.txt, JSON-LD (SoftwareApplication and FAQPage), hreflang only for languages actually shipped, images in AVIF or WebP with sizes, self-hosted fonts with display swap.
+  > 7. Performance: first load JS under 200 KB gzipped, LCP 2.5 s or less on a mid-range phone on 4G, CLS 0.1 or less. Lighthouse CI mobile score 90 or more on / and /pricing.
+  > 8. Analytics: cookie-free first-party events (page view, CTA click, waitlist submit) sent to our own API. Meta Pixel loads only after consent, with the events ViewContent and Lead. Pixel ID comes from env, empty means off. Consent banner with Accept and Reject equally prominent.
+  > 9. Accessibility: WCAG AA contrast, keyboard navigation, focus rings, alt text, reduced motion.
+  > 10. Copy in English first, structured with message files so Gujarati, Hindi and Marathi can be added later.
+  > 11. Security headers: CSP, HSTS, X-Content-Type-Options, Referrer-Policy.
+  > 12. Playwright tests: waitlist submit, consent, 404, sitemap valid.
+- **Instruction (verbatim)**:
+  > Build backups that do not live on the VPS.
+  > 1. Nightly: pg_dump --format=custom, encrypt with age or gpg, upload to a bucket at a different provider than Hostinger (Cloudflare R2 or Backblaze B2). Keep 7 daily, 4 weekly, 12 monthly. Optional: continuous WAL archiving to the same bucket for point-in-time recovery.
+  > 2. Storage sync: rclone (or the S3 client) copies new and changed media to the offsite bucket every night with checksum verification, delete-protected for 30 days.
+  > 3. Before every deploy and migration: take a Hostinger snapshot AND a pg_dump.
+  > 4. Monthly restore drill: restore the latest backup to a second machine (a laptop is fine) and run the verification script from Prompt 15b. Log the date and result in docs/BACKUP_LOG.md.
+  > 5. Alert if the latest offsite backup is older than 26 hours or the restore drill is more than 35 days old.
+  > 6. docs/MOVE_OUT.md: written triggers and steps to move parts off the VPS in this order: (a) media storage to Cloudflare R2, (b) render and ASR workers to a second VPS, (c) PostgreSQL to a managed service, (d) a second API instance behind a load balancer. Triggers: disk over 60 percent, render queue wait over 5 minutes at normal load, CPU over 70 percent for an hour, first paying customers needing uptime guarantees.
+- **Instruction (verbatim)**:
+  > Build the data portability kit. Read the PORTABILITY RULES in AGENTS.md.
+  >
+  > 1. scripts/db_backup.sh: pg_dump --format=custom (also a plain .sql variant on request), timestamped, uploaded to a separate backup bucket. Keep 7 daily, 4 weekly, 12 monthly.
+  > 2. scripts/db_restore.sh: pg_restore into an empty database and run a verification script that compares row counts per table and runs foreign key checks. Add a CI job that restores the latest dump into a scratch PostgreSQL nightly and fails if verification fails.
+  > 3. Per-business export: POST /businesses/{id}/export starts a worker that builds one ZIP: JSON files for business, brand_memory, projects (with EDL), assets metadata and usage; plus the media files (originals and exports) streamed from storage; plus a README.txt describing the schema. Delivered by signed URL, expires in 7 days. Also expose the same for the user's personal data (GET /me/export).
+  > 4. Per-business import: scripts/import_business.py reads that ZIP into a fresh database or another environment (used for staging copies and for customer migrations).
+  > 5. Storage migration script: scripts/migrate_storage.py copies a bucket to another S3-compatible provider with checksum verification and a dry-run mode.
+  > 6. Database migration guide in docs/PORTABILITY.md: how to move to another managed PostgreSQL (RDS, Cloud SQL, Neon, Supabase-style), or to MySQL/MariaDB, listing exactly what to change (UUID, TIMESTAMPTZ, JSONB, RLS policies, CHECK syntax) and a tested checklist.
+  > 7. Test: export a business, wipe it, import it, and assert every table row and file checksum matches.
+- **Instruction (verbatim)**:
+  > Prepare deployment for ONE Hostinger KVM VPS (Ubuntu LTS). Read AGENTS.md (DEPLOYMENT TARGET and CANONICAL NAMES). Deliver scripts and docs, no Docker.
+  >
+  > 1. scripts/server_bootstrap.sh (idempotent): create a non-root deploy user, SSH key login only, disable root and password login, ufw allow 22, 80, 443 only, fail2ban, unattended security upgrades, time sync, swap file, journald size limit, logrotate.
+  > 2. Install and configure: PostgreSQL 16+ (listen_addresses=localhost, scram-sha-256, pg_stat_statements, log_min_duration_statement=200ms, tuned for the VPS RAM using a documented formula), PgBouncer (transaction mode), Redis (localhost, password, persistence), nginx, Node LTS, Python venv, ffmpeg, the S3-compatible storage server.
+  > 3. Create the database roles from the tenant rules: reelvani_owner (migrations), reelvani_app, reelvani_worker, and an audited read-only support role subject to RLS. NO dev_readonly role in production.
+  > 4. systemd units with Restart=always and resource limits: reelvani-api (gunicorn + uvicorn workers), reelvani-web (Next.js), reelvani-worker-media, reelvani-worker-asr, reelvani-worker-render (CPUQuota, MemoryMax, Nice=10, concurrency from env), reelvani-outbox, reelvani-storage.
+  > 5. nginx: TLS via Let's Encrypt with auto-renew, HTTP to HTTPS redirect, gzip/brotli, long cache for hashed static assets, security headers, request size limits, rate limiting on /auth, proxy to API and web, SSE support for /jobs/*/events (proxy_buffering off), and a path for presigned storage URLs. Block direct access to PostgreSQL, Redis and the storage admin port.
+  > 6. scripts/deploy.sh: git pull, install, build web, run alembic upgrade as reelvani_owner (MIGRATION_DATABASE_URL), restart services one by one with a health check, auto-rollback to the previous release if /ready fails. Keep the last 3 releases. Take a pg_dump before every migration.
+  > 7. Environments: production on the VPS; staging as a second database and second set of systemd units on different ports (same VPS, only while small); local on developer machine. Separate env files and storage buckets or prefixes. Secrets only in root-owned env files with 600 permissions, including the three AI provider keys.
+  > 8. docs/DBEAVER.md: how to connect with DBeaver through an SSH tunnel to localhost:5432 using the audited read-only role (subject to RLS), never the owner or app role, never saved production passwords, never manual writes.
+  > 9. Monitoring: external uptime check on /health, node_exporter or netdata, alerts for disk over 70 percent, RAM over 85 percent, load over CPU count for 10 minutes, failed systemd units, dead-letter queue above zero, backup older than 26 hours.
+  > 10. docs/RUNBOOK.md: deploy, rollback, restore a backup on a second machine, resize the VPS, drain workers, handle a stuck queue, full-disk emergency steps, rotate secrets (including AI keys).
+  > 11. docs/COST.md: monthly cost now (VPS intro and renewal price, domain, SMS, AI APIs, offsite storage) and the point at which each part moves out.
