@@ -1,5 +1,12 @@
 # WORK LOG (newest first, never delete entries)
 
+## 2026-12-31: Entry 78 Flutter customer app scaffold in apps/mobile + Dart client generator + CI
+- Audited `packages/shared-contracts/openapi.json` (`96 paths`): confirmed `/v1/app/config`, `AppConfigResponse`, `ErrorCode`, `ApiErrorResponse`, and all referenced endpoints exist.
+- Added `scripts/gen_dart_client.sh`, `packages/dart_client/` placeholder, and updated `.github/workflows/ci.yml` (`dart-client` drift gate + `mobile` job running `flutter analyze`, `flutter test`, `flutter build apk --debug`).
+- Scaffolded `apps/mobile/` (Android first, `com.gajera.reelvani`, `minSdk 24`, flavors `dev`/`staging`/`prod`, `ios/` kept), `apps/mobile/AGENTS.md`, `pubspec.yaml` (strictly requested libs, Riverpod only), `analysis_options.yaml`, `l10n.yaml`, ARB files (`en`/`hi`/`gu`/`mr`, `22` keys each).
+- Added design tokens (`lib/design/tokens.dart`), light theme (`lib/design/theme.dart`), 11 components (`PrimaryButton`, `SecondaryButton`, `AppTextField`, `BrandChip`, `AppCard`, `AppBottomSheet`, `AppToast`, `AppSkeleton`, `EmptyState`, `ErrorState`, `ProgressRing`), core (`config`, `error_mapper`, `api_client` with interceptors/GET retry/`Idempotency-Key`/`426` hook, `force_update`, `router`, `main.dart` with `200%` text scaling clamp), and tests (`components_test.dart`, `force_update_test.dart`, `screens_golden_test.dart`).
+- Verified (static on Windows; Flutter/Dart/`openapi-generator` not installed locally): `bash -n scripts/gen_dart_client.sh` OK, `ARB_PARITY: OK 22 keys x 4 locales`, `YAML_ALL: VALID`, `EM_DASH_BAD: CLEAN`, `SQLITE_BAD: CLEAN`, `HARDCODED_URL_IN_LIB: CLEAN`, `check_env_names.py` `ok`.
+
 ## 2026-12-31: Entry 75 Public marketing website in apps/web + parked customer screens + waitlist/analytics API + admin waitlist
 - Parked customer and embedded-admin screens (71 files + 2 Playwright E2E specs) intact in `_parked_customer_web/` (inventory in `_parked_customer_web/README.md`, zero deletions).
 - Added migration `0011_waitlist_and_marketing_events.py` (`waitlist_entries`, `marketing_events`, `reelvani_app` grants), models (`apps/api/app/db/models/marketing.py`), `POST /v1/waitlist` (honeypot, Redis per-IP limit `5/600s`, SHA-256 dedupe, plain consent, no OTP), `POST /v1/analytics/event` (cookie-free, zero PII/IP), and admin `/admin-api/waitlist` + `/admin-api/waitlist/export.csv` + `apps/admin/src/app/waitlist/page.tsx`.

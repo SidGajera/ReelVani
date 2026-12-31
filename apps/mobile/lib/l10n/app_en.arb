@@ -1,0 +1,35 @@
+{
+  "@@locale": "en",
+  "appName": "ReelVani",
+  "greetingByName": "Hello, {name}. Ready to make a clean reel today?",
+  "@greetingByName": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "reassuranceLine": "Nothing posts without your approval. Easy undo anytime.",
+  "tailoredPreviewMark": "Tailored for {business}",
+  "@tailoredPreviewMark": {
+    "placeholders": {
+      "business": { "type": "String" }
+    }
+  },
+  "splashLoading": "Preparing your studio...",
+  "updateRequiredTitle": "Please update ReelVani",
+  "updateRequiredBody": "A newer version is needed to keep editing and exporting safely.",
+  "updateNowCta": "Update on Google Play",
+  "retryCta": "Try again",
+  "emptyTitle": "Nothing here yet",
+  "emptyBody": "When you add clips or projects, they will appear right here.",
+  "offlineTitle": "You are offline",
+  "offlineBody": "Check your internet connection and tap Try again.",
+  "errorGenericTitle": "Something went wrong",
+  "errorGenericBody": "We could not finish that request. Please try again in a moment.",
+  "errorRateLimited": "Too many attempts right now. Please wait a little before trying again.",
+  "errorSessionRevoked": "Your session ended. Please sign in again.",
+  "errorUnauthorized": "Please sign in to continue.",
+  "signInTitle": "Welcome to ReelVani",
+  "signInSubtitle": "Sign in to open your business studio.",
+  "studioTitle": "Your Studio",
+  "studioEmptyBody": "Record or import a short clip to build your first reel."
+}

@@ -703,6 +703,21 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
 - **Status**: Done (recorded prior to push; see `git log` for exact commit hashes)
 - **Instruction (verbatim)**:
   > Push
+- **Date**: `2026-12-31 16:18:28 +0530`
+- **Status**: In progress
+- **Instruction (verbatim)**:
+  > Create the Flutter customer app in apps/mobile. The API contract is packages/shared-contracts/openapi.json. First read it and list any endpoint mentioned below that does not exist.
+  >
+  > 1. Flutter stable, Dart 3, Android first (minSdk 24, targetSdk current), iOS folder kept but not shipped. Application id com.gajera.reelvani (ask me before changing). Flavors dev, staging and prod, with the API base URL from --dart-define, never hard coded.
+  > 2. Libraries: flutter_riverpod, go_router, dio, freezed with json_serializable, flutter_secure_storage, firebase_messaging, sentry_flutter (or Crashlytics), intl with ARB files for en, hi, gu and mr. No other state library.
+  > 3. Generate the Dart client from openapi.json into packages/dart_client with scripts/gen_dart_client.sh and a CI step. Never hand-write API models.
+  > 4. Design tokens: lib/design/tokens.dart from the design artifact (colors, type scale, spacing, radius, shadows, motion). Build a small component kit: PrimaryButton, SecondaryButton, TextField with error and helper text, BrandChip, Card, BottomSheet, Toast, Skeleton, EmptyState, ErrorState with retry, ProgressRing. Each has loading, error, empty and disabled states. Touch targets at least 48dp.
+  > 5. Core: ApiClient (dio) with interceptors for auth header, X-App-Version, Accept-Language and request id; an Idempotency-Key helper; error mapping to the API error codes; retry with backoff for GET only. ForceUpdate gate: on 426 or app/config below the minimum, show a blocking update screen with the Play link.
+  > 6. App shell: splash, go_router with auth guard stubs, theme (and dark mode only if the design has it), text scaling up to 200 percent with no overflow.
+  > 7. Write apps/mobile/AGENTS.md with these rules and tell me to commit it: use only the generated client; no business logic in widgets; every screen handles loading, empty, error and offline; copy greets by name in a concierge tone; the Tailored for mark shows only in preview frames and never in exported video; never log tokens or phone numbers; no secrets in the app; strings only from ARB files; run flutter analyze and flutter test before saying done.
+  > 8. CI: flutter analyze, flutter test, build apk --debug, and a check that the Dart client is up to date.
+  >
+  > Tests: a widget test per component, golden tests for two screens, a test that a 426 response shows the update screen.
 - **Actions taken**:
   - Split uncommitted verified work (Step 1 scaffold audit, OpenAPI contracts, worker framework, Step 1b PostgreSQL 16+ migration, Prompt 2 Phase 1 schema/baseline migration/RLS tests, and docs/logs including `docs/BUILD_PLAYBOOK.md`) into 5 small conventional commits and pushed to `origin/main`.
   - Confirmed `.env` is gitignored and not tracked/staged, and `apps/web/AGENTS.md` is not staged.
@@ -899,6 +914,21 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
 - **Status**: Done (recorded prior to commit/push; exact hashes reported in chat response)
 - **Instruction (verbatim)**:
   > Push
+- **Date**: `2026-12-31 16:18:28 +0530`
+- **Status**: In progress
+- **Instruction (verbatim)**:
+  > Create the Flutter customer app in apps/mobile. The API contract is packages/shared-contracts/openapi.json. First read it and list any endpoint mentioned below that does not exist.
+  >
+  > 1. Flutter stable, Dart 3, Android first (minSdk 24, targetSdk current), iOS folder kept but not shipped. Application id com.gajera.reelvani (ask me before changing). Flavors dev, staging and prod, with the API base URL from --dart-define, never hard coded.
+  > 2. Libraries: flutter_riverpod, go_router, dio, freezed with json_serializable, flutter_secure_storage, firebase_messaging, sentry_flutter (or Crashlytics), intl with ARB files for en, hi, gu and mr. No other state library.
+  > 3. Generate the Dart client from openapi.json into packages/dart_client with scripts/gen_dart_client.sh and a CI step. Never hand-write API models.
+  > 4. Design tokens: lib/design/tokens.dart from the design artifact (colors, type scale, spacing, radius, shadows, motion). Build a small component kit: PrimaryButton, SecondaryButton, TextField with error and helper text, BrandChip, Card, BottomSheet, Toast, Skeleton, EmptyState, ErrorState with retry, ProgressRing. Each has loading, error, empty and disabled states. Touch targets at least 48dp.
+  > 5. Core: ApiClient (dio) with interceptors for auth header, X-App-Version, Accept-Language and request id; an Idempotency-Key helper; error mapping to the API error codes; retry with backoff for GET only. ForceUpdate gate: on 426 or app/config below the minimum, show a blocking update screen with the Play link.
+  > 6. App shell: splash, go_router with auth guard stubs, theme (and dark mode only if the design has it), text scaling up to 200 percent with no overflow.
+  > 7. Write apps/mobile/AGENTS.md with these rules and tell me to commit it: use only the generated client; no business logic in widgets; every screen handles loading, empty, error and offline; copy greets by name in a concierge tone; the Tailored for mark shows only in preview frames and never in exported video; never log tokens or phone numbers; no secrets in the app; strings only from ARB files; run flutter analyze and flutter test before saying done.
+  > 8. CI: flutter analyze, flutter test, build apk --debug, and a check that the Dart client is up to date.
+  >
+  > Tests: a widget test per component, golden tests for two screens, a test that a 426 response shows the update screen.
 - **Actions taken**:
   - Committed `AGENTS.md` production readiness rule, CI `no-sqlite` docstring fix, Steps 3, 4, 5, 6, and 6b, OpenAPI contracts (`30 paths`), `docs/PRODUCTION_READINESS.md`, `docs/BUILD_PLAYBOOK.md`, and tracking docs in clean conventional commits and pushed to `origin/main`.
   - Confirmed `.env` and `apps/web/AGENTS.md` are NOT staged or tracked.
@@ -1162,7 +1192,22 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
 - **Date**: `2026-12-31 12:34:16 +0530`
 - **Status**: Done
 - **Instruction (verbatim)**:
-  > Push 
+  > Push
+- **Date**: `2026-12-31 16:18:28 +0530`
+- **Status**: In progress
+- **Instruction (verbatim)**:
+  > Create the Flutter customer app in apps/mobile. The API contract is packages/shared-contracts/openapi.json. First read it and list any endpoint mentioned below that does not exist.
+  >
+  > 1. Flutter stable, Dart 3, Android first (minSdk 24, targetSdk current), iOS folder kept but not shipped. Application id com.gajera.reelvani (ask me before changing). Flavors dev, staging and prod, with the API base URL from --dart-define, never hard coded.
+  > 2. Libraries: flutter_riverpod, go_router, dio, freezed with json_serializable, flutter_secure_storage, firebase_messaging, sentry_flutter (or Crashlytics), intl with ARB files for en, hi, gu and mr. No other state library.
+  > 3. Generate the Dart client from openapi.json into packages/dart_client with scripts/gen_dart_client.sh and a CI step. Never hand-write API models.
+  > 4. Design tokens: lib/design/tokens.dart from the design artifact (colors, type scale, spacing, radius, shadows, motion). Build a small component kit: PrimaryButton, SecondaryButton, TextField with error and helper text, BrandChip, Card, BottomSheet, Toast, Skeleton, EmptyState, ErrorState with retry, ProgressRing. Each has loading, error, empty and disabled states. Touch targets at least 48dp.
+  > 5. Core: ApiClient (dio) with interceptors for auth header, X-App-Version, Accept-Language and request id; an Idempotency-Key helper; error mapping to the API error codes; retry with backoff for GET only. ForceUpdate gate: on 426 or app/config below the minimum, show a blocking update screen with the Play link.
+  > 6. App shell: splash, go_router with auth guard stubs, theme (and dark mode only if the design has it), text scaling up to 200 percent with no overflow.
+  > 7. Write apps/mobile/AGENTS.md with these rules and tell me to commit it: use only the generated client; no business logic in widgets; every screen handles loading, empty, error and offline; copy greets by name in a concierge tone; the Tailored for mark shows only in preview frames and never in exported video; never log tokens or phone numbers; no secrets in the app; strings only from ARB files; run flutter analyze and flutter test before saying done.
+  > 8. CI: flutter analyze, flutter test, build apk --debug, and a check that the Dart client is up to date.
+  >
+  > Tests: a widget test per component, golden tests for two screens, a test that a 426 response shows the update screen. 
 - **Actions taken**:
   - Verified `git status`, `git check-ignore -v .env` (ignored), `scripts/check_env_names.py` (`ok`), and scanned diff for secrets (clean).
   - Committed all verified changes from Entries 53 to 60 in conventional commits on `wip/uncommitted-work` and pushed to `origin/wip/uncommitted-work`.
@@ -1270,6 +1315,21 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
 - **Status**: Done
 - **Instruction (verbatim)**:
   > Push
+- **Date**: `2026-12-31 16:18:28 +0530`
+- **Status**: In progress
+- **Instruction (verbatim)**:
+  > Create the Flutter customer app in apps/mobile. The API contract is packages/shared-contracts/openapi.json. First read it and list any endpoint mentioned below that does not exist.
+  >
+  > 1. Flutter stable, Dart 3, Android first (minSdk 24, targetSdk current), iOS folder kept but not shipped. Application id com.gajera.reelvani (ask me before changing). Flavors dev, staging and prod, with the API base URL from --dart-define, never hard coded.
+  > 2. Libraries: flutter_riverpod, go_router, dio, freezed with json_serializable, flutter_secure_storage, firebase_messaging, sentry_flutter (or Crashlytics), intl with ARB files for en, hi, gu and mr. No other state library.
+  > 3. Generate the Dart client from openapi.json into packages/dart_client with scripts/gen_dart_client.sh and a CI step. Never hand-write API models.
+  > 4. Design tokens: lib/design/tokens.dart from the design artifact (colors, type scale, spacing, radius, shadows, motion). Build a small component kit: PrimaryButton, SecondaryButton, TextField with error and helper text, BrandChip, Card, BottomSheet, Toast, Skeleton, EmptyState, ErrorState with retry, ProgressRing. Each has loading, error, empty and disabled states. Touch targets at least 48dp.
+  > 5. Core: ApiClient (dio) with interceptors for auth header, X-App-Version, Accept-Language and request id; an Idempotency-Key helper; error mapping to the API error codes; retry with backoff for GET only. ForceUpdate gate: on 426 or app/config below the minimum, show a blocking update screen with the Play link.
+  > 6. App shell: splash, go_router with auth guard stubs, theme (and dark mode only if the design has it), text scaling up to 200 percent with no overflow.
+  > 7. Write apps/mobile/AGENTS.md with these rules and tell me to commit it: use only the generated client; no business logic in widgets; every screen handles loading, empty, error and offline; copy greets by name in a concierge tone; the Tailored for mark shows only in preview frames and never in exported video; never log tokens or phone numbers; no secrets in the app; strings only from ARB files; run flutter analyze and flutter test before saying done.
+  > 8. CI: flutter analyze, flutter test, build apk --debug, and a check that the Dart client is up to date.
+  >
+  > Tests: a widget test per component, golden tests for two screens, a test that a 426 response shows the update screen.
 - **Actions taken**:
   - Verified `.env` ignored, `scripts/check_env_names.py` (`ok`), and secret pattern scan (clean).
   - Committed all verified changes in 4 conventional commits on `wip/uncommitted-work` and pushed to `origin/wip/uncommitted-work`.
@@ -1349,6 +1409,31 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
 - **Status**: Done
 - **Instruction (verbatim)**:
   > Push
+
+### Entry 78: Create Flutter customer app scaffold in apps/mobile + Dart client generator + CI
+- **Date**: `2026-12-31 16:18:28 +0530`
+- **Status**: Scaffold complete (static checks passed; Flutter/Dart/`openapi-generator` not installed on this Windows host, so `flutter analyze`/`flutter test`/`build apk --debug` pending SDK or CI run)
+- **Verification**: OpenAPI audit confirmed `96 paths` incl. `/v1/app/config`, `AppConfigResponse`, `ErrorCode`, `ApiErrorResponse`; `bash -n scripts/gen_dart_client.sh` OK; `ARB_PARITY: OK 22 keys x 4 locales`; `YAML_ALL: VALID`; `EM_DASH_BAD: CLEAN`; `SQLITE_BAD: CLEAN`; `HARDCODED_URL_IN_LIB: CLEAN`; `check_env_names.py` `ok`.
+
+### Entry 79: Commit/push Flutter scaffold, verify toolchain, generate Dart client, analyze/test/build APK
+- **Date**: `2026-12-31 16:22:38 +0530`
+- **Status**: In progress
+- **Instruction (verbatim)**:
+  > Do not start F1. First commit the current work on wip/uncommitted-work and push, after checking that no secrets are staged.
+  > Flutter and Android Studio are now installed. Run flutter doctor, install openapi-generator-cli, run flutter create --platforms=android . without losing our files, generate the Dart client, then run flutter gen-l10n, flutter analyze, flutter test and flutter build apk --debug --flavor dev. Fix failures only. Report each command's real output.
+- **Instruction (verbatim)**:
+  > Create the Flutter customer app in apps/mobile. The API contract is packages/shared-contracts/openapi.json. First read it and list any endpoint mentioned below that does not exist.
+  >
+  > 1. Flutter stable, Dart 3, Android first (minSdk 24, targetSdk current), iOS folder kept but not shipped. Application id com.gajera.reelvani (ask me before changing). Flavors dev, staging and prod, with the API base URL from --dart-define, never hard coded.
+  > 2. Libraries: flutter_riverpod, go_router, dio, freezed with json_serializable, flutter_secure_storage, firebase_messaging, sentry_flutter (or Crashlytics), intl with ARB files for en, hi, gu and mr. No other state library.
+  > 3. Generate the Dart client from openapi.json into packages/dart_client with scripts/gen_dart_client.sh and a CI step. Never hand-write API models.
+  > 4. Design tokens: lib/design/tokens.dart from the design artifact (colors, type scale, spacing, radius, shadows, motion). Build a small component kit: PrimaryButton, SecondaryButton, TextField with error and helper text, BrandChip, Card, BottomSheet, Toast, Skeleton, EmptyState, ErrorState with retry, ProgressRing. Each has loading, error, empty and disabled states. Touch targets at least 48dp.
+  > 5. Core: ApiClient (dio) with interceptors for auth header, X-App-Version, Accept-Language and request id; an Idempotency-Key helper; error mapping to the API error codes; retry with backoff for GET only. ForceUpdate gate: on 426 or app/config below the minimum, show a blocking update screen with the Play link.
+  > 6. App shell: splash, go_router with auth guard stubs, theme (and dark mode only if the design has it), text scaling up to 200 percent with no overflow.
+  > 7. Write apps/mobile/AGENTS.md with these rules and tell me to commit it: use only the generated client; no business logic in widgets; every screen handles loading, empty, error and offline; copy greets by name in a concierge tone; the Tailored for mark shows only in preview frames and never in exported video; never log tokens or phone numbers; no secrets in the app; strings only from ARB files; run flutter analyze and flutter test before saying done.
+  > 8. CI: flutter analyze, flutter test, build apk --debug, and a check that the Dart client is up to date.
+  >
+  > Tests: a widget test per component, golden tests for two screens, a test that a 426 response shows the update screen.
 - **Instruction (verbatim)**:
   > Build the public marketing website in apps/web (Next.js App Router).
   >

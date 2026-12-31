@@ -1,0 +1,9 @@
+name: reelvani_api
+version: 0.1.0
+description: Generated OpenAPI Dart dio client placeholder. Run scripts/gen_dart_client.sh to regenerate from packages/shared-contracts/openapi.json.
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  dio: ^5.7.0

@@ -25,6 +25,10 @@ Updated at the end of every task with what was done, what is next, and its `Perf
 - [x] 15c Offsite backups and move-out plan (verified 2026-12-31 statically: `db_backup.sh` `age`/`gpg` + offsite enforcement + remote GFS, `wal_archive.sh`, `offsite_media_sync.sh` 30-day delete protection, `deploy.sh` Hostinger snapshot gate, 26h/35d alerts in `check_vps_alerts.sh` & `alerts.yml`, `docs/BACKUP_LOG.md`, `docs/MOVE_OUT.md`)
 
 ## Performance
+- **Flutter customer app scaffold (`apps/mobile/`, created 2026-12-31; static checks passed, Flutter SDK not installed locally)**:
+  - OpenAPI audit: all `96` paths checked; `/v1/app/config`, `AppConfigResponse`, `ErrorCode`, `ApiErrorResponse`, and every auth/session/business/project/asset/job/plan/ticket/waitlist endpoint exist (zero missing).
+  - Android-first (`com.gajera.reelvani`, `minSdk 24`, flavors `dev`/`staging`/`prod`), `--dart-define=API_BASE_URL`, `flutter_riverpod` only, `go_router`, `dio`, `freezed`, `json_serializable`, `flutter_secure_storage`, `firebase_messaging`, `sentry_flutter`, `intl` ARB (`en`/`hi`/`gu`/`mr`, `22` keys each, parity verified).
+  - CI updated (`.github/workflows/ci.yml`): `dart-client` drift check + `mobile` job (`gen_dart_client.sh`, `flutter pub get`, `gen-l10n`, `flutter analyze`, `flutter test`, `flutter build apk --debug`).
 - **Public marketing website in `apps/web` (verified 2026-12-31)**:
   - Customer & embedded-admin screens (71 files + 2 E2E specs) parked intact in `_parked_customer_web/` (zero deletions).
   - Server-rendered/ISR (`revalidate: 300`) routes: `/` (9 ordered sections), `/pricing` (reads `GET /v1/plans`), `/how-it-works`, `/privacy`, `/terms`, `/refund-policy` (all marked `REVIEW BY LAWYER`), `/contact`, `/delete-account`, `/waitlist-thanks`, `404`, `/sitemap.xml`, `/robots.txt`, `/opengraph-image`.
@@ -90,14 +94,17 @@ Updated at the end of every task with what was done, what is next, and its `Perf
 - **Existing web scaffold (`apps/web/`)**: `/` and `/start/business` prerendered statically; 0 API/DB queries (submit is an unwired stub).
 
 ## What was done in this task
-- Built the public marketing website in `apps/web` (English first, structured under `src/i18n/marketing/` for `gu`/`hi`/`mr` later):
-  - Moved customer/embedded-admin screens (71 files + 2 E2E specs) into `_parked_customer_web/` with full inventory in `_parked_customer_web/README.md` (zero deletions).
-  - Backend migration `0011_waitlist_and_marketing_events.py` (`0011 -> 0010 -> 0011 (head)`), `POST /v1/waitlist` (rate limit, honeypot, dedupe, plain consent, no OTP), `POST /v1/analytics/event` (cookie-free first-party), and admin `/admin-api/waitlist` + `/admin-api/waitlist/export.csv` + `apps/admin/src/app/waitlist/page.tsx`.
-  - Built `/`, `/pricing` (`GET /v1/plans`), `/how-it-works`, `/privacy`, `/terms`, `/refund-policy` (`REVIEW BY LAWYER`), `/contact`, `/delete-account`, `/waitlist-thanks`, `404`, `sitemap.xml`, `robots.txt`, `opengraph-image`, JSON-LD (`SoftwareApplication`, `FAQPage`), consent banner (equal Accept/Reject gating Meta Pixel `ViewContent`/`Lead` when `NEXT_PUBLIC_META_PIXEL_ID` is set), strict CSP/HSTS/nosniff/Referrer-Policy, and updated `lighthouserc.json`.
-  - Updated `playwright.config.ts` to test the real production build (`next start`) with strict CSP.
-- Verified: migration `0011` round-trip OK; API `ruff`/`mypy` (`91` files) clean, `111/111` tests passing (incl. `test_marketing_waitlist.py`); OpenAPI `96 paths` (`openapi-typescript` `518.9ms`); `apps/web` `lint=0`, `test=0` (`10/10`), `build=0` (`15/15` routes), `typecheck=0`; Playwright **`8 passed (9.5s)`** at `mobile-390` + `desktop-1440`; `check_env_names.py` `ok`; `EM_DASH_BAD: CLEAN`; `DIRECT_FETCH_BAD: CLEAN`.
+- Audited `packages/shared-contracts/openapi.json` (`96 paths`): confirmed `/v1/app/config`, `AppConfigResponse`, `ErrorCode`, `ApiErrorResponse`, and all referenced endpoints exist (zero missing).
+- Created Flutter customer app scaffold in `apps/mobile/` (Android first, `com.gajera.reelvani`, `minSdk 24`, flavors `dev`/`staging`/`prod`, `ios/` placeholder kept):
+  - `scripts/gen_dart_client.sh` + `packages/dart_client/` placeholder + CI drift gate (`dart-client`) and `mobile` CI job in `.github/workflows/ci.yml`.
+  - `apps/mobile/AGENTS.md` (ready for user to commit).
+  - `lib/design/tokens.dart`, `lib/design/theme.dart`, and full 11-component kit (`>= 48dp` touch targets, loading/error/empty/disabled states).
+  - `lib/core/{config,error_mapper,api_client,force_update,router}.dart` and `lib/main.dart` (auth header, `X-App-Version`, `Accept-Language`, `X-Request-ID`, `Idempotency-Key` helper, GET-only backoff retries, `426` ForceUpdate gate, `200%` text scaling clamp).
+  - ARB files (`app_{en,hi,gu,mr}.arb`, `22` keys each, exact parity).
+  - Tests: `test/components_test.dart`, `test/force_update_test.dart`, `test/screens_golden_test.dart`.
+- Verified statically on Windows: `bash -n scripts/gen_dart_client.sh` OK, `ARB_PARITY: OK 22 keys x 4 locales`, `YAML_ALL: VALID`, `EM_DASH_BAD: CLEAN`, `SQLITE_BAD: CLEAN`, `HARDCODED_URL_IN_LIB: CLEAN`, `check_env_names.py` `ok`.
+- Honest limit: `flutter`, `dart`, `openapi-generator`, and `docker` are **not installed** on this Windows host, so `flutter analyze`, `flutter test`, `flutter build apk --debug`, golden baseline PNG generation (`flutter test --update-goldens`), and `scripts/gen_dart_client.sh` have **not** been executed locally yet.
 
 ## What is next
-1. Replace contact/grievance placeholders and obtain legal review on `/privacy`, `/terms`, and `/refund-policy` before paid launch.
-2. Add real app screenshots / sample MP4s once captured from production builds, set `NEXT_PUBLIC_PLAY_STORE_URL` when listed on Google Play, and run Lighthouse CI on a Linux runner (`lhci` CLI not installed locally).
-3. Decide whether to commit and push all verified working-tree changes (Entries 69 to 75).
+1. Commit `apps/mobile/AGENTS.md` and the scaffold.
+2. Install Flutter stable + `openapi-generator-cli` (or push to GitHub Actions CI) to run `bash scripts/gen_dart_client.sh`, `flutter gen-l10n`, `flutter analyze`, `flutter test --update-goldens`, `flutter test`, and `flutter build apk --debug`.

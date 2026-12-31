@@ -105,7 +105,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: generate Dart dio client from OpenAPI spec
+      - name: generate Dart dio client from OpenAPI spec and fail on drift
         uses: docker://openapitools/openapi-generator-cli:v7.10.0
         with:
           args: >-
@@ -113,7 +113,27 @@ jobs:
             -i /github/workspace/packages/shared-contracts/openapi.json
             -g dart-dio
             -o /github/workspace/packages/dart_client
-            --additional-properties=pubName=reelvani_api,pubVersion=0.1.0
+            --additional-properties=pubName=reelvani_api,pubVersion=0.1.0,serializationLibrary=built_value
+      - name: check generated dart client is committed and up to date
+        run: git diff --exit-code packages/dart_client
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: "stable" }
+      - uses: actions/setup-java@v4
+        with: { distribution: "temurin", java-version: "17" }
+      - name: generate dart client
+        working-directory: .
+        run: bash scripts/gen_dart_client.sh
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --debug --flavor dev --dart-define=APP_FLAVOR=dev --dart-define=API_BASE_URL=https://api-staging.example.com
 
   nightly-restore-verify:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
