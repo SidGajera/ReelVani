@@ -33,13 +33,33 @@ async def post_generate(
     rid = getattr(request.state, "request_id", "-")
     ip = request.client.host if request.client else None
     ua = request.headers.get("user-agent")
+    idem_header = request.headers.get("Idempotency-Key", "").strip()
+    effective_key = idem_header or body.idempotency_key
+    from app.services.idempotency import (
+        build_scope_key,
+        check_idempotency,
+        hash_request_body,
+        store_idempotency,
+    )
+
+    req_hash = hash_request_body(body.model_dump(mode="json")) if idem_header else ""
+    scope_key = (
+        build_scope_key(str(ctx.business_id), "POST", f"/projects/{project_id}/generate", idem_header)
+        if idem_header
+        else ""
+    )
+    if idem_header:
+        cached = await check_idempotency(ctx.db, scope_key=scope_key, request_hash=req_hash)
+        if cached is not None:
+            response.status_code = cached[0]
+            return GenerateResponse.model_validate(cached[1])
     job, outputs, variant_map, plan_code, watermark_free, queue_pos, created = (
         await create_generate_job(
             ctx.db,
             business_id=ctx.business_id,
             user_id=ctx.user.id,
             project_id=project_id,
-            idempotency_key=body.idempotency_key,
+            idempotency_key=effective_key,
             options=body.options,
             request_id=rid,
             ip=ip,
@@ -48,7 +68,7 @@ async def post_generate(
     )
     if not created:
         response.status_code = 200
-    return GenerateResponse(
+    out = GenerateResponse(
         job_id=job.id,
         business_id=job.business_id,
         project_id=job.project_id,
@@ -71,6 +91,15 @@ async def post_generate(
         ],
         created_at=job.created_at,
     )
+    if idem_header:
+        await store_idempotency(
+            ctx.db,
+            scope_key=scope_key,
+            request_hash=req_hash,
+            status_code=response.status_code,
+            response_json=out.model_dump(mode="json"),
+        )
+    return out
 
 
 @router.post(

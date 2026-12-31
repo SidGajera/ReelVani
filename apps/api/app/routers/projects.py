@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.ai.gateway import AiGateway
 from app.ai.schemas import BusinessAiContext
@@ -42,14 +42,18 @@ def get_ai_gateway() -> AiGateway:
 @router.get(
     "",
     response_model=ProjectListResponse,
-    summary="List recent projects for the active business (Your Studio P1-23)",
+    summary="List recent projects for the active business (Your Studio P1-23, ETag supported)",
 )
 async def get_projects(
+    request: Request,
+    response: Response,
     limit: int = Query(default=20, ge=1, le=50),
     ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
-) -> ProjectListResponse:
+) -> ProjectListResponse | Response:
+    from app.core.http_cache import compute_etag, etag_matches
+
     rows = await list_projects(ctx.db, business_id=ctx.business_id, limit=limit)
-    return ProjectListResponse(
+    payload = ProjectListResponse(
         items=[
             ProjectListItem(
                 project_id=r.id,
@@ -61,6 +65,11 @@ async def get_projects(
             for r in rows
         ]
     )
+    etag = compute_etag(payload.model_dump_json().encode("utf-8"))
+    if etag_matches(request.headers.get("If-None-Match"), etag):
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "no-store"})
+    response.headers["ETag"] = etag
+    return payload
 
 
 @router.post(
@@ -71,15 +80,32 @@ async def get_projects(
 )
 async def post_create_project(
     body: ProjectCreateBody,
+    request: Request,
+    response: Response,
     ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
 ) -> ProjectResponse:
+    from app.services.idempotency import (
+        build_scope_key,
+        check_idempotency,
+        hash_request_body,
+        store_idempotency,
+    )
+
+    idem_header = request.headers.get("Idempotency-Key", "").strip()
+    if idem_header:
+        scope_key = build_scope_key(str(ctx.business_id), "POST", "/projects", idem_header)
+        req_hash = hash_request_body(body.model_dump(mode="json"))
+        cached = await check_idempotency(ctx.db, scope_key=scope_key, request_hash=req_hash)
+        if cached is not None:
+            response.status_code = cached[0]
+            return ProjectResponse.model_validate(cached[1])
     proj, edl = await create_project(
         ctx.db,
         business_id=ctx.business_id,
         title=body.title,
         edl=body.edl,
     )
-    return ProjectResponse(
+    out = ProjectResponse(
         project_id=proj.id,
         business_id=proj.business_id,
         title=proj.title,
@@ -87,6 +113,15 @@ async def post_create_project(
         edl_version=proj.edl_version,
         edl=edl,
     )
+    if idem_header:
+        await store_idempotency(
+            ctx.db,
+            scope_key=scope_key,
+            request_hash=req_hash,
+            status_code=201,
+            response_json=out.model_dump(mode="json"),
+        )
+    return out
 
 
 @router.get("/{project_id}/edl", response_model=EdlStateResponse, summary="Get project EDL JSON")

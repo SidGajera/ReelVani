@@ -60,15 +60,41 @@ def get_storage_client() -> StorageClient:
 )
 async def post_asset_upload(
     body: UploadCreateBody,
+    request: Request,
+    response: Response,
     ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
     storage: StorageClient = Depends(get_storage_client),  # noqa: B008
 ) -> UploadCreateResponse:
-    return await initiate_multipart_upload(
+    from app.services.idempotency import (
+        build_scope_key,
+        check_idempotency,
+        hash_request_body,
+        store_idempotency,
+    )
+
+    idem_header = request.headers.get("Idempotency-Key", "").strip()
+    if idem_header:
+        scope_key = build_scope_key(str(ctx.business_id), "POST", "/assets/uploads", idem_header)
+        req_hash = hash_request_body(body.model_dump(mode="json"))
+        cached = await check_idempotency(ctx.db, scope_key=scope_key, request_hash=req_hash)
+        if cached is not None:
+            response.status_code = cached[0]
+            return UploadCreateResponse.model_validate(cached[1])
+    out = await initiate_multipart_upload(
         ctx.db,
         business_id=ctx.business_id,
         body=body,
         storage=storage,
     )
+    if idem_header:
+        await store_idempotency(
+            ctx.db,
+            scope_key=scope_key,
+            request_hash=req_hash,
+            status_code=201,
+            response_json=out.model_dump(mode="json"),
+        )
+    return out
 
 
 @router.post(
@@ -102,14 +128,18 @@ async def post_asset_upload_complete(
 @router.get(
     "",
     response_model=AssetListResponse,
-    summary="List active business assets (returns 320 thumbnail variant only)",
+    summary="List active business assets (returns 320 thumbnail variant only, ETag supported)",
 )
 async def get_assets(
+    request: Request,
+    response: Response,
     kind: AssetKind | None = Query(default=None),
-    limit: int = Query(default=24, ge=1, le=50),
+    limit: int = Query(default=20, ge=1, le=50),
     ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
     storage: StorageClient = Depends(get_storage_client),  # noqa: B008
-) -> AssetListResponse:
+) -> AssetListResponse | Response:
+    from app.core.http_cache import compute_etag, etag_matches
+
     items = await list_assets(
         ctx.db,
         business_id=ctx.business_id,
@@ -117,7 +147,12 @@ async def get_assets(
         limit=limit,
         storage=storage,
     )
-    return AssetListResponse(items=items, next_cursor=None)
+    payload = AssetListResponse(items=items, next_cursor=None)
+    etag = compute_etag(payload.model_dump_json().encode("utf-8"))
+    if etag_matches(request.headers.get("If-None-Match"), etag):
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "no-store"})
+    response.headers["ETag"] = etag
+    return payload
 
 
 @router.get(

@@ -89,6 +89,9 @@ async def otp_verify(
         phone_e164=body.phone_e164,
         code=body.code,
         device=body.device,
+        device_id=body.device_id,
+        platform=body.platform,
+        app_version=body.app_version,
         ip=ip,
         user_agent=ua,
         request_id=rid,
@@ -118,6 +121,9 @@ async def auth_refresh(
         db,
         refresh_token=body.refresh_token,
         device=body.device,
+        device_id=body.device_id,
+        platform=body.platform,
+        app_version=body.app_version,
         ip=ip,
         user_agent=ua,
     )
@@ -154,17 +160,20 @@ async def auth_logout(
 @router.get(
     "/me",
     response_model=MeResponse,
-    summary="Get signed-in user profile and accessible businesses",
+    summary="Get signed-in user profile and accessible businesses (supports ETag / If-None-Match)",
 )
 async def get_me(
+    request: Request,
     response: Response,
     user: User = Depends(get_current_user),  # noqa: B008
     db: AsyncSession = Depends(get_async_db),  # noqa: B008
-) -> MeResponse:
+) -> MeResponse | Response:
+    from app.core.http_cache import compute_etag, etag_matches
+
     _no_store(response)
     rows = await list_user_businesses(db, user.id)
     businesses = [BusinessSummary(id=bid, name=name, role=role) for bid, name, role in rows]
-    return MeResponse(
+    payload = MeResponse(
         id=user.id,
         phone_e164=user.phone_e164,
         first_name=user.first_name,
@@ -175,3 +184,8 @@ async def get_me(
         last_login_at=user.last_login_at,
         businesses=businesses,
     )
+    etag = compute_etag(payload.model_dump_json().encode("utf-8"))
+    if etag_matches(request.headers.get("If-None-Match"), etag):
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "no-store"})
+    response.headers["ETag"] = etag
+    return payload

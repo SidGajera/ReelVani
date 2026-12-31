@@ -143,7 +143,25 @@ class Settings(BaseSettings):
     render_ffmpeg_threads: int = Field(default=2, ge=1, le=16)
     render_scratch_root: str = ""
 
-    # Billing and observability
+    # Optional antivirus scan hook on uploads (ClamAV TCP INSTREAM; empty disables)
+    clamav_host: str = ""
+    clamav_port: int = Field(default=3310, ge=1, le=65535)
+
+    # Mobile API config, account deletion grace, and FCM push (env only, never in DB/git)
+    min_app_version: str = "1.0.0"
+    latest_app_version: str = "1.0.0"
+    app_update_url: str = "https://reelvani.example/update"
+    app_maintenance: bool = False
+    app_maintenance_message: str = ""
+    account_delete_grace_hours: int = Field(default=72, ge=1, le=720)
+    fcm_service_account_file: str = ""
+
+    # Billing and observability (feature flag off during pilot; placeholder prices from env only)
+    billing_enabled: bool = False
+    billing_cache_ttl_seconds: int = Field(default=300, ge=30, le=3600)
+    studio_price_paise_placeholder: int = Field(default=0, ge=0)
+    razorpay_plan_studio_id: str = ""
+    razorpay_api_base_url: str = "https://api.razorpay.com/v1"
     razorpay_key_id: str = ""
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""

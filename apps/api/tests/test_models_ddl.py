@@ -29,6 +29,9 @@ EXPECTED_TABLES = {
     "refresh_tokens",
     "outbox_events",
     "music_tracks",
+    "billing_webhook_events",
+    "device_push_tokens",
+    "idempotency_keys",
 }
 
 

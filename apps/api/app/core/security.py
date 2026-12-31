@@ -54,11 +54,12 @@ def create_access_token(
     subject: str,
     tenant_public_id: str = "",
     minutes: int | None = None,
+    session_id: str | None = None,
 ) -> str:
     s = get_settings()
     ttl_minutes = minutes if minutes is not None else s.access_token_minutes
     now = int(time.time())
-    payload = {
+    payload: dict[str, object] = {
         "sub": subject,
         "tid": tenant_public_id,
         "typ": "access",
@@ -66,6 +67,8 @@ def create_access_token(
         "iat": now,
         "exp": now + ttl_minutes * 60,
     }
+    if session_id:
+        payload["sid"] = session_id
     return jwt.encode(payload, s.jwt_secret, algorithm="HS256")
 
 

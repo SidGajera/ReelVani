@@ -98,13 +98,22 @@ async def put_my_profile(
     return _to_profile(updated)
 
 
-@router.get("/businesses", response_model=BusinessListResponse, summary="List accessible businesses")
+@router.get("/businesses", response_model=BusinessListResponse, summary="List accessible businesses (ETag supported)")
 async def get_businesses(
+    request: Request,
+    response: Response,
     user: User = Depends(get_current_user),  # noqa: B008
     db: AsyncSession = Depends(get_async_db),  # noqa: B008
-) -> BusinessListResponse:
+) -> BusinessListResponse | Response:
+    from app.core.http_cache import compute_etag, etag_matches
+
     rows = await list_businesses_for_user(db, user_id=user.id)
-    return BusinessListResponse(items=[_to_business(b, role) for b, role in rows])
+    payload = BusinessListResponse(items=[_to_business(b, role) for b, role in rows])
+    etag = compute_etag(payload.model_dump_json().encode("utf-8"))
+    if etag_matches(request.headers.get("If-None-Match"), etag):
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "no-store"})
+    response.headers["ETag"] = etag
+    return payload
 
 
 @router.post(
@@ -115,11 +124,37 @@ async def get_businesses(
 )
 async def post_business(
     body: BusinessCreateBody,
+    request: Request,
+    response: Response,
     user: User = Depends(get_current_user),  # noqa: B008
     db: AsyncSession = Depends(get_async_db),  # noqa: B008
 ) -> BusinessResponse:
+    from app.services.idempotency import (
+        build_scope_key,
+        check_idempotency,
+        hash_request_body,
+        store_idempotency,
+    )
+
+    idem_header = request.headers.get("Idempotency-Key", "").strip()
+    if idem_header:
+        scope_key = build_scope_key(str(user.id), "POST", "/businesses", idem_header)
+        req_hash = hash_request_body(body.model_dump(mode="json"))
+        cached = await check_idempotency(db, scope_key=scope_key, request_hash=req_hash)
+        if cached is not None:
+            response.status_code = cached[0]
+            return BusinessResponse.model_validate(cached[1])
     business = await create_business(db, user=user, body=body)
-    return _to_business(business, "owner")
+    out = _to_business(business, "owner")
+    if idem_header:
+        await store_idempotency(
+            db,
+            scope_key=scope_key,
+            request_hash=req_hash,
+            status_code=201,
+            response_json=out.model_dump(mode="json"),
+        )
+    return out
 
 
 @router.put(

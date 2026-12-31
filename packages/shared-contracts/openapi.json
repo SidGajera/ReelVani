@@ -102,6 +102,76 @@
         "title": "AnalyzeResponse",
         "type": "object"
       },
+      "ApiErrorResponse": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "field_errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Field Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "title": "ApiErrorResponse",
+        "type": "object"
+      },
+      "AppConfigResponse": {
+        "properties": {
+          "latest_app_version": {
+            "title": "Latest App Version",
+            "type": "string"
+          },
+          "maintenance": {
+            "title": "Maintenance",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "min_app_version": {
+            "title": "Min App Version",
+            "type": "string"
+          },
+          "update_url": {
+            "title": "Update Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "min_app_version",
+          "latest_app_version",
+          "update_url",
+          "maintenance",
+          "message"
+        ],
+        "title": "AppConfigResponse",
+        "type": "object"
+      },
       "AssetListItem": {
         "properties": {
           "blur_placeholder": {
@@ -993,6 +1063,69 @@
         "title": "CaptionWord",
         "type": "object"
       },
+      "CheckoutRequestBody": {
+        "additionalProperties": false,
+        "description": "Short checkout request. Zero card data ever touches our servers.",
+        "properties": {
+          "plan_code": {
+            "const": "studio",
+            "default": "studio",
+            "title": "Plan Code",
+            "type": "string"
+          }
+        },
+        "title": "CheckoutRequestBody",
+        "type": "object"
+      },
+      "CheckoutResponse": {
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "business_id": {
+            "format": "uuid",
+            "title": "Business Id",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "hosted_checkout": {
+            "default": true,
+            "title": "Hosted Checkout",
+            "type": "boolean"
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "order_id": {
+            "title": "Order Id",
+            "type": "string"
+          },
+          "plan_code": {
+            "title": "Plan Code",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "order_id",
+          "key_id",
+          "plan_code",
+          "amount_paise",
+          "currency",
+          "business_id"
+        ],
+        "title": "CheckoutResponse",
+        "type": "object"
+      },
       "CompletedPartInput": {
         "additionalProperties": false,
         "properties": {
@@ -1051,6 +1184,64 @@
           "at_ms"
         ],
         "title": "CropKeyframe",
+        "type": "object"
+      },
+      "DeleteAccountBody": {
+        "additionalProperties": false,
+        "properties": {
+          "otp_code": {
+            "maxLength": 6,
+            "minLength": 6,
+            "pattern": "^\\d{6}$",
+            "title": "Otp Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "otp_code"
+        ],
+        "title": "DeleteAccountBody",
+        "type": "object"
+      },
+      "DeleteAccountResponse": {
+        "properties": {
+          "deletion_scheduled_for": {
+            "format": "date-time",
+            "title": "Deletion Scheduled For",
+            "type": "string"
+          },
+          "revoked_sessions": {
+            "title": "Revoked Sessions",
+            "type": "integer"
+          },
+          "status": {
+            "const": "scheduled",
+            "default": "scheduled",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deletion_scheduled_for",
+          "revoked_sessions"
+        ],
+        "title": "DeleteAccountResponse",
+        "type": "object"
+      },
+      "DeletePushTokenBody": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "maxLength": 2048,
+            "minLength": 16,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "DeletePushTokenBody",
         "type": "object"
       },
       "DependencyStatus": {
@@ -1178,6 +1369,64 @@
           "edl"
         ],
         "title": "EdlUpdateBody",
+        "type": "object"
+      },
+      "ErrorCode": {
+        "enum": [
+          "validation_error",
+          "internal_error",
+          "rate_limited",
+          "not_authenticated",
+          "token_expired",
+          "token_invalid",
+          "session_revoked",
+          "account_inactive",
+          "app_update_required",
+          "business_header_required",
+          "business_not_found",
+          "project_not_found",
+          "asset_not_found",
+          "job_not_found",
+          "session_not_found",
+          "idempotency_key_conflict",
+          "quota_exceeded",
+          "policy_shield_blocked",
+          "billing_disabled",
+          "invalid_plan",
+          "payment_provider_unavailable",
+          "invalid_webhook_signature",
+          "invalid_webhook_payload",
+          "missing_event_id",
+          "invalid_otp",
+          "otp_expired",
+          "otp_locked",
+          "otp_cooldown",
+          "edl_version_conflict",
+          "invalid_job_transition",
+          "no_failed_outputs",
+          "share_link_invalid",
+          "http_404",
+          "http_405"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "FieldError": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "FieldError",
         "type": "object"
       },
       "GenerateOptions": {
@@ -1794,6 +2043,25 @@
         "title": "LogoUploadContractResponse",
         "type": "object"
       },
+      "LogoutAllResponse": {
+        "properties": {
+          "revoked_sessions": {
+            "title": "Revoked Sessions",
+            "type": "integer"
+          },
+          "status": {
+            "const": "logged_out_all",
+            "default": "logged_out_all",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revoked_sessions"
+        ],
+        "title": "LogoutAllResponse",
+        "type": "object"
+      },
       "LogoutBody": {
         "additionalProperties": false,
         "properties": {
@@ -2045,6 +2313,18 @@
       "OtpVerifyBody": {
         "additionalProperties": false,
         "properties": {
+          "app_version": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version"
+          },
           "code": {
             "maxLength": 6,
             "minLength": 6,
@@ -2064,6 +2344,18 @@
             ],
             "title": "Device"
           },
+          "device_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
           "phone_e164": {
             "examples": [
               "+919876543210"
@@ -2071,6 +2363,22 @@
             "maxLength": 20,
             "title": "Phone E164",
             "type": "string"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ios",
+                  "android",
+                  "web"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
           }
         },
         "required": [
@@ -2157,6 +2465,72 @@
           }
         },
         "title": "OverlayTrack",
+        "type": "object"
+      },
+      "PlanItemResponse": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "currency": {
+            "default": "INR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "max_minutes_per_video": {
+            "title": "Max Minutes Per Video",
+            "type": "integer"
+          },
+          "monthly_videos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Videos"
+          },
+          "price_paise_placeholder": {
+            "title": "Price Paise Placeholder",
+            "type": "integer"
+          },
+          "watermark_free": {
+            "title": "Watermark Free",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "monthly_videos",
+          "watermark_free",
+          "max_minutes_per_video",
+          "price_paise_placeholder"
+        ],
+        "title": "PlanItemResponse",
+        "type": "object"
+      },
+      "PlansListResponse": {
+        "properties": {
+          "billing_enabled": {
+            "title": "Billing Enabled",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "billing_enabled",
+          "items"
+        ],
+        "title": "PlansListResponse",
         "type": "object"
       },
       "PolicyCheckRequestBody": {
@@ -2636,6 +3010,74 @@
         "title": "ProviderToggleBody",
         "type": "object"
       },
+      "PushTokenBody": {
+        "additionalProperties": false,
+        "properties": {
+          "platform": {
+            "enum": [
+              "ios",
+              "android",
+              "web"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 2048,
+            "minLength": 16,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform",
+          "token"
+        ],
+        "title": "PushTokenBody",
+        "type": "object"
+      },
+      "PushTokenResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "platform": {
+            "enum": [
+              "ios",
+              "android",
+              "web"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "last_seen_at"
+        ],
+        "title": "PushTokenResponse",
+        "type": "object"
+      },
       "ReadinessResponse": {
         "properties": {
           "checks": {
@@ -2674,6 +3116,18 @@
       "RefreshBody": {
         "additionalProperties": false,
         "properties": {
+          "app_version": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version"
+          },
           "device": {
             "anyOf": [
               {
@@ -2685,6 +3139,34 @@
               }
             ],
             "title": "Device"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ios",
+                  "android",
+                  "web"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
           },
           "refresh_token": {
             "maxLength": 512,
@@ -2890,6 +3372,122 @@
           "provider_order"
         ],
         "title": "RouteUpdateBody",
+        "type": "object"
+      },
+      "SessionItem": {
+        "properties": {
+          "app_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "family_id": {
+            "format": "uuid",
+            "title": "Family Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          }
+        },
+        "required": [
+          "id",
+          "family_id",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "SessionItem",
+        "type": "object"
+      },
+      "SessionsListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SessionItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SessionsListResponse",
         "type": "object"
       },
       "ShareLinkResponse": {
@@ -3398,6 +3996,63 @@
         "title": "UploadCreateResponse",
         "type": "object"
       },
+      "UsageResponse": {
+        "properties": {
+          "billing_enabled": {
+            "title": "Billing Enabled",
+            "type": "boolean"
+          },
+          "business_id": {
+            "format": "uuid",
+            "title": "Business Id",
+            "type": "string"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "max_minutes_per_video": {
+            "title": "Max Minutes Per Video",
+            "type": "integer"
+          },
+          "plan_code": {
+            "title": "Plan Code",
+            "type": "string"
+          },
+          "resets_on": {
+            "format": "date-time",
+            "title": "Resets On",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          },
+          "watermark_free": {
+            "title": "Watermark Free",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "business_id",
+          "plan_code",
+          "used",
+          "limit",
+          "resets_on",
+          "watermark_free",
+          "max_minutes_per_video",
+          "billing_enabled"
+        ],
+        "title": "UsageResponse",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -3503,6 +4158,34 @@
         ],
         "title": "VideoClipItem",
         "type": "object"
+      },
+      "WebhookAckResponse": {
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "provider": {
+            "default": "razorpay",
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "accepted",
+              "duplicate",
+              "ignored"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "event_id"
+        ],
+        "title": "WebhookAckResponse",
+        "type": "object"
       }
     }
   },
@@ -3512,9 +4195,156 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/admin/ai/dashboard": {
+    "/api/v1/health": {
       "get": {
-        "operationId": "get_admin_ai_dashboard_admin_ai_dashboard_get",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/health/deep": {
+      "get": {
+        "operationId": "health_deep_api_v1_health_deep_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Health Deep",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Liveness check",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Readiness check (PostgreSQL, Redis, storage)",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/share/{token}": {
+      "get": {
+        "operationId": "get_share_redirect_share__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "307": {
+            "description": "Redirect to short-lived signed media URL"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve a 7-day share link into a fresh <=15-min signed storage URL",
+        "tags": [
+          "share"
+        ]
+      }
+    },
+    "/v1/admin/ai/dashboard": {
+      "get": {
+        "operationId": "get_admin_ai_dashboard_v1_admin_ai_dashboard_get",
         "parameters": [
           {
             "in": "header",
@@ -3561,9 +4391,9 @@
         ]
       }
     },
-    "/admin/ai/kill-switch": {
+    "/v1/admin/ai/kill-switch": {
       "put": {
-        "operationId": "set_global_kill_switch_admin_ai_kill_switch_put",
+        "operationId": "set_global_kill_switch_v1_admin_ai_kill_switch_put",
         "parameters": [
           {
             "in": "header",
@@ -3652,9 +4482,9 @@
         ]
       }
     },
-    "/admin/ai/providers": {
+    "/v1/admin/ai/providers": {
       "get": {
-        "operationId": "list_providers_admin_ai_providers_get",
+        "operationId": "list_providers_v1_admin_ai_providers_get",
         "parameters": [
           {
             "in": "header",
@@ -3681,7 +4511,7 @@
                   "items": {
                     "$ref": "#/components/schemas/ProviderStatusItem"
                   },
-                  "title": "Response List Providers Admin Ai Providers Get",
+                  "title": "Response List Providers V1 Admin Ai Providers Get",
                   "type": "array"
                 }
               }
@@ -3705,9 +4535,9 @@
         ]
       }
     },
-    "/admin/ai/providers/{provider}": {
+    "/v1/admin/ai/providers/{provider}": {
       "put": {
-        "operationId": "toggle_provider_admin_ai_providers__provider__put",
+        "operationId": "toggle_provider_v1_admin_ai_providers__provider__put",
         "parameters": [
           {
             "in": "path",
@@ -3810,9 +4640,9 @@
         ]
       }
     },
-    "/admin/ai/providers/{provider}/test": {
+    "/v1/admin/ai/providers/{provider}/test": {
       "post": {
-        "operationId": "test_provider_connection_admin_ai_providers__provider__test_post",
+        "operationId": "test_provider_connection_v1_admin_ai_providers__provider__test_post",
         "parameters": [
           {
             "in": "path",
@@ -3905,9 +4735,9 @@
         ]
       }
     },
-    "/admin/ai/routes": {
+    "/v1/admin/ai/routes": {
       "get": {
-        "operationId": "list_routes_admin_ai_routes_get",
+        "operationId": "list_routes_v1_admin_ai_routes_get",
         "parameters": [
           {
             "in": "header",
@@ -3934,7 +4764,7 @@
                   "items": {
                     "$ref": "#/components/schemas/RouteItem"
                   },
-                  "title": "Response List Routes Admin Ai Routes Get",
+                  "title": "Response List Routes V1 Admin Ai Routes Get",
                   "type": "array"
                 }
               }
@@ -3958,9 +4788,9 @@
         ]
       }
     },
-    "/admin/ai/routes/{task}": {
+    "/v1/admin/ai/routes/{task}": {
       "put": {
-        "operationId": "update_route_admin_ai_routes__task__put",
+        "operationId": "update_route_v1_admin_ai_routes__task__put",
         "parameters": [
           {
             "in": "path",
@@ -4058,61 +4888,30 @@
         ]
       }
     },
-    "/api/v1/health": {
+    "/v1/app/config": {
       "get": {
-        "operationId": "health_api_v1_health_get",
+        "operationId": "get_app_config_v1_app_config_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
+                  "$ref": "#/components/schemas/AppConfigResponse"
                 }
               }
             },
             "description": "Successful Response"
           }
         },
-        "summary": "Health",
+        "summary": "Mobile app version gate and maintenance status",
         "tags": [
-          "health"
+          "mobile"
         ]
       }
     },
-    "/api/v1/health/deep": {
+    "/v1/assets": {
       "get": {
-        "operationId": "health_deep_api_v1_health_deep_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadinessResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadinessResponse"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "summary": "Health Deep",
-        "tags": [
-          "health"
-        ]
-      }
-    },
-    "/assets": {
-      "get": {
-        "operationId": "get_assets_assets_get",
+        "operationId": "get_assets_v1_assets_get",
         "parameters": [
           {
             "in": "query",
@@ -4143,7 +4942,7 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "default": 24,
+              "default": 20,
               "maximum": 50,
               "minimum": 1,
               "title": "Limit",
@@ -4205,15 +5004,15 @@
             "description": "Validation Error"
           }
         },
-        "summary": "List active business assets (returns 320 thumbnail variant only)",
+        "summary": "List active business assets (returns 320 thumbnail variant only, ETag supported)",
         "tags": [
           "assets"
         ]
       }
     },
-    "/assets/uploads": {
+    "/v1/assets/uploads": {
       "post": {
-        "operationId": "post_asset_upload_assets_uploads_post",
+        "operationId": "post_asset_upload_v1_assets_uploads_post",
         "parameters": [
           {
             "in": "header",
@@ -4286,9 +5085,9 @@
         ]
       }
     },
-    "/assets/uploads/{asset_id}/complete": {
+    "/v1/assets/uploads/{asset_id}/complete": {
       "post": {
-        "operationId": "post_asset_upload_complete_assets_uploads__asset_id__complete_post",
+        "operationId": "post_asset_upload_complete_v1_assets_uploads__asset_id__complete_post",
         "parameters": [
           {
             "in": "path",
@@ -4371,9 +5170,9 @@
         ]
       }
     },
-    "/assets/{asset_id}": {
+    "/v1/assets/{asset_id}": {
       "delete": {
-        "operationId": "delete_asset_assets__asset_id__delete",
+        "operationId": "delete_asset_v1_assets__asset_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -4439,9 +5238,9 @@
         ]
       }
     },
-    "/assets/{asset_id}/share-link": {
+    "/v1/assets/{asset_id}/share-link": {
       "post": {
-        "operationId": "post_asset_share_link_assets__asset_id__share_link_post",
+        "operationId": "post_asset_share_link_v1_assets__asset_id__share_link_post",
         "parameters": [
           {
             "in": "path",
@@ -4514,9 +5313,9 @@
         ]
       }
     },
-    "/assets/{asset_id}/url": {
+    "/v1/assets/{asset_id}/url": {
       "get": {
-        "operationId": "get_asset_url_assets__asset_id__url_get",
+        "operationId": "get_asset_url_v1_assets__asset_id__url_get",
         "parameters": [
           {
             "in": "path",
@@ -4599,9 +5398,9 @@
         ]
       }
     },
-    "/auth/logout": {
+    "/v1/auth/logout": {
       "post": {
-        "operationId": "auth_logout_auth_logout_post",
+        "operationId": "auth_logout_v1_auth_logout_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4640,9 +5439,58 @@
         ]
       }
     },
-    "/auth/otp/request": {
+    "/v1/auth/logout-all": {
       "post": {
-        "operationId": "otp_request_auth_otp_request_post",
+        "operationId": "logout_all_sessions_v1_auth_logout_all_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutAllResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke all sessions and delete all push tokens for signed-in user",
+        "tags": [
+          "mobile"
+        ]
+      }
+    },
+    "/v1/auth/otp/request": {
+      "post": {
+        "operationId": "otp_request_v1_auth_otp_request_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4681,9 +5529,9 @@
         ]
       }
     },
-    "/auth/otp/verify": {
+    "/v1/auth/otp/verify": {
       "post": {
-        "operationId": "otp_verify_auth_otp_verify_post",
+        "operationId": "otp_verify_v1_auth_otp_verify_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4722,9 +5570,9 @@
         ]
       }
     },
-    "/auth/refresh": {
+    "/v1/auth/refresh": {
       "post": {
-        "operationId": "auth_refresh_auth_refresh_post",
+        "operationId": "auth_refresh_v1_auth_refresh_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4763,9 +5611,84 @@
         ]
       }
     },
-    "/brand-memory": {
+    "/v1/billing/checkout": {
+      "post": {
+        "operationId": "post_billing_checkout_v1_billing_checkout_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create hosted payment order in one short request (no DB tx around provider, no card data)",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/v1/brand-memory": {
       "get": {
-        "operationId": "get_brand_memory_brand_memory_get",
+        "operationId": "get_brand_memory_v1_brand_memory_get",
         "parameters": [
           {
             "in": "header",
@@ -4828,7 +5751,7 @@
         ]
       },
       "put": {
-        "operationId": "put_brand_memory_brand_memory_put",
+        "operationId": "put_brand_memory_v1_brand_memory_put",
         "parameters": [
           {
             "in": "header",
@@ -4901,9 +5824,9 @@
         ]
       }
     },
-    "/businesses": {
+    "/v1/businesses": {
       "get": {
-        "operationId": "get_businesses_businesses_get",
+        "operationId": "get_businesses_v1_businesses_get",
         "parameters": [
           {
             "in": "header",
@@ -4944,13 +5867,13 @@
             "description": "Validation Error"
           }
         },
-        "summary": "List accessible businesses",
+        "summary": "List accessible businesses (ETag supported)",
         "tags": [
           "onboarding"
         ]
       },
       "post": {
-        "operationId": "post_business_businesses_post",
+        "operationId": "post_business_v1_businesses_post",
         "parameters": [
           {
             "in": "header",
@@ -5007,9 +5930,9 @@
         ]
       }
     },
-    "/businesses/{business_id}": {
+    "/v1/businesses/{business_id}": {
       "delete": {
-        "operationId": "delete_business_businesses__business_id__delete",
+        "operationId": "delete_business_v1_businesses__business_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -5059,7 +5982,7 @@
         ]
       },
       "put": {
-        "operationId": "put_business_businesses__business_id__put",
+        "operationId": "put_business_v1_businesses__business_id__put",
         "parameters": [
           {
             "in": "path",
@@ -5126,9 +6049,9 @@
         ]
       }
     },
-    "/businesses/{business_id}/logo": {
+    "/v1/businesses/{business_id}/logo": {
       "post": {
-        "operationId": "post_business_logo_contract_businesses__business_id__logo_post",
+        "operationId": "post_business_logo_contract_v1_businesses__business_id__logo_post",
         "parameters": [
           {
             "in": "path",
@@ -5195,30 +6118,9 @@
         ]
       }
     },
-    "/health": {
-      "get": {
-        "operationId": "health_health_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Liveness check",
-        "tags": [
-          "health"
-        ]
-      }
-    },
-    "/jobs": {
+    "/v1/jobs": {
       "post": {
-        "operationId": "post_job_jobs_post",
+        "operationId": "post_job_v1_jobs_post",
         "parameters": [
           {
             "in": "header",
@@ -5291,9 +6193,9 @@
         ]
       }
     },
-    "/jobs/{job_id}": {
+    "/v1/jobs/{job_id}": {
       "get": {
-        "operationId": "get_job_jobs__job_id__get",
+        "operationId": "get_job_v1_jobs__job_id__get",
         "parameters": [
           {
             "in": "path",
@@ -5366,9 +6268,9 @@
         ]
       }
     },
-    "/jobs/{job_id}/cancel": {
+    "/v1/jobs/{job_id}/cancel": {
       "post": {
-        "operationId": "post_job_cancel_jobs__job_id__cancel_post",
+        "operationId": "post_job_cancel_v1_jobs__job_id__cancel_post",
         "parameters": [
           {
             "in": "path",
@@ -5441,9 +6343,9 @@
         ]
       }
     },
-    "/jobs/{job_id}/download-all": {
+    "/v1/jobs/{job_id}/download-all": {
       "post": {
-        "operationId": "post_job_download_all_jobs__job_id__download_all_post",
+        "operationId": "post_job_download_all_v1_jobs__job_id__download_all_post",
         "parameters": [
           {
             "in": "path",
@@ -5516,9 +6418,9 @@
         ]
       }
     },
-    "/jobs/{job_id}/events": {
+    "/v1/jobs/{job_id}/events": {
       "get": {
-        "operationId": "get_job_events_jobs__job_id__events_get",
+        "operationId": "get_job_events_v1_jobs__job_id__events_get",
         "parameters": [
           {
             "in": "path",
@@ -5589,9 +6491,9 @@
         ]
       }
     },
-    "/jobs/{job_id}/retry-failed": {
+    "/v1/jobs/{job_id}/retry-failed": {
       "post": {
-        "operationId": "post_retry_failed_outputs_jobs__job_id__retry_failed_post",
+        "operationId": "post_retry_failed_outputs_v1_jobs__job_id__retry_failed_post",
         "parameters": [
           {
             "in": "path",
@@ -5664,9 +6566,66 @@
         ]
       }
     },
-    "/me": {
+    "/v1/me": {
+      "delete": {
+        "operationId": "delete_my_account_v1_me_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteAccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "In-app account deletion: requires OTP re-confirm, starts grace period, revokes sessions",
+        "tags": [
+          "mobile"
+        ]
+      },
       "get": {
-        "operationId": "get_me_me_get",
+        "operationId": "get_me_v1_me_get",
         "parameters": [
           {
             "in": "header",
@@ -5707,15 +6666,66 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Get signed-in user profile and accessible businesses",
+        "summary": "Get signed-in user profile and accessible businesses (supports ETag / If-None-Match)",
         "tags": [
           "auth"
         ]
       }
     },
-    "/me/profile": {
+    "/v1/me/export": {
       "get": {
-        "operationId": "get_my_profile_me_profile_get",
+        "operationId": "export_my_data_v1_me_export_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Export My Data V1 Me Export Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "DPDP data rights: export signed-in user profile, sessions metadata, and audit history (no secrets)",
+        "tags": [
+          "mobile"
+        ]
+      }
+    },
+    "/v1/me/profile": {
+      "get": {
+        "operationId": "get_my_profile_v1_me_profile_get",
         "parameters": [
           {
             "in": "header",
@@ -5762,7 +6772,7 @@
         ]
       },
       "put": {
-        "operationId": "put_my_profile_me_profile_put",
+        "operationId": "put_my_profile_v1_me_profile_put",
         "parameters": [
           {
             "in": "header",
@@ -5819,9 +6829,247 @@
         ]
       }
     },
-    "/music-tracks": {
+    "/v1/me/push-tokens": {
+      "delete": {
+        "operationId": "delete_push_token_v1_me_push_tokens_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeletePushTokenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove a registered push token on logout",
+        "tags": [
+          "mobile"
+        ]
+      },
+      "post": {
+        "operationId": "register_push_token_v1_me_push_tokens_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushTokenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register or update FCM push token for the current session",
+        "tags": [
+          "mobile"
+        ]
+      }
+    },
+    "/v1/me/sessions": {
       "get": {
-        "operationId": "list_music_tracks_music_tracks_get",
+        "operationId": "list_my_sessions_v1_me_sessions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionsListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List active sessions for signed-in user (cursor paginated)",
+        "tags": [
+          "mobile"
+        ]
+      }
+    },
+    "/v1/me/sessions/{session_id}": {
+      "delete": {
+        "operationId": "revoke_my_session_v1_me_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke one session (by row id or family_id) and delete its push tokens",
+        "tags": [
+          "mobile"
+        ]
+      }
+    },
+    "/v1/music-tracks": {
+      "get": {
+        "operationId": "list_music_tracks_v1_music_tracks_get",
         "responses": {
           "200": {
             "content": {
@@ -5830,7 +7078,7 @@
                   "items": {
                     "$ref": "#/components/schemas/MusicTrackItem"
                   },
-                  "title": "Response List Music Tracks Music Tracks Get",
+                  "title": "Response List Music Tracks V1 Music Tracks Get",
                   "type": "array"
                 }
               }
@@ -5844,9 +7092,9 @@
         ]
       }
     },
-    "/music/policy-check": {
+    "/v1/music/policy-check": {
       "post": {
-        "operationId": "post_music_policy_check_music_policy_check_post",
+        "operationId": "post_music_policy_check_v1_music_policy_check_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -5885,9 +7133,30 @@
         ]
       }
     },
-    "/projects": {
+    "/v1/plans": {
       "get": {
-        "operationId": "get_projects_projects_get",
+        "operationId": "get_plans_v1_plans_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlansListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List plans (Redis-cached catalog with placeholder prices from env)",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/v1/projects": {
+      "get": {
+        "operationId": "get_projects_v1_projects_get",
         "parameters": [
           {
             "in": "query",
@@ -5956,13 +7225,13 @@
             "description": "Validation Error"
           }
         },
-        "summary": "List recent projects for the active business (Your Studio P1-23)",
+        "summary": "List recent projects for the active business (Your Studio P1-23, ETag supported)",
         "tags": [
           "editor"
         ]
       },
       "post": {
-        "operationId": "post_create_project_projects_post",
+        "operationId": "post_create_project_v1_projects_post",
         "parameters": [
           {
             "in": "header",
@@ -6035,9 +7304,9 @@
         ]
       }
     },
-    "/projects/{project_id}/analyze": {
+    "/v1/projects/{project_id}/analyze": {
       "post": {
-        "operationId": "post_analyze_projects__project_id__analyze_post",
+        "operationId": "post_analyze_v1_projects__project_id__analyze_post",
         "parameters": [
           {
             "in": "path",
@@ -6120,9 +7389,9 @@
         ]
       }
     },
-    "/projects/{project_id}/captions.srt": {
+    "/v1/projects/{project_id}/captions.srt": {
       "get": {
-        "operationId": "get_captions_srt_projects__project_id__captions_srt_get",
+        "operationId": "get_captions_srt_v1_projects__project_id__captions_srt_get",
         "parameters": [
           {
             "in": "path",
@@ -6188,9 +7457,9 @@
         ]
       }
     },
-    "/projects/{project_id}/edl": {
+    "/v1/projects/{project_id}/edl": {
       "get": {
-        "operationId": "get_edl_projects__project_id__edl_get",
+        "operationId": "get_edl_v1_projects__project_id__edl_get",
         "parameters": [
           {
             "in": "path",
@@ -6263,7 +7532,7 @@
         ]
       },
       "put": {
-        "operationId": "put_edl_projects__project_id__edl_put",
+        "operationId": "put_edl_v1_projects__project_id__edl_put",
         "parameters": [
           {
             "in": "path",
@@ -6346,9 +7615,9 @@
         ]
       }
     },
-    "/projects/{project_id}/generate": {
+    "/v1/projects/{project_id}/generate": {
       "post": {
-        "operationId": "post_generate_projects__project_id__generate_post",
+        "operationId": "post_generate_v1_projects__project_id__generate_post",
         "parameters": [
           {
             "in": "path",
@@ -6431,9 +7700,9 @@
         ]
       }
     },
-    "/projects/{project_id}/instructions/preview": {
+    "/v1/projects/{project_id}/instructions/preview": {
       "post": {
-        "operationId": "post_instruction_preview_projects__project_id__instructions_preview_post",
+        "operationId": "post_instruction_preview_v1_projects__project_id__instructions_preview_post",
         "parameters": [
           {
             "in": "path",
@@ -6516,9 +7785,9 @@
         ]
       }
     },
-    "/projects/{project_id}/policy-check": {
+    "/v1/projects/{project_id}/policy-check": {
       "get": {
-        "operationId": "get_policy_check_projects__project_id__policy_check_get",
+        "operationId": "get_policy_check_v1_projects__project_id__policy_check_get",
         "parameters": [
           {
             "in": "path",
@@ -6591,7 +7860,7 @@
         ]
       },
       "post": {
-        "operationId": "post_policy_check_projects__project_id__policy_check_post",
+        "operationId": "post_policy_check_v1_projects__project_id__policy_check_post",
         "parameters": [
           {
             "in": "path",
@@ -6674,9 +7943,9 @@
         ]
       }
     },
-    "/projects/{project_id}/suggestions": {
+    "/v1/projects/{project_id}/suggestions": {
       "get": {
-        "operationId": "get_suggestions_projects__project_id__suggestions_get",
+        "operationId": "get_suggestions_v1_projects__project_id__suggestions_get",
         "parameters": [
           {
             "in": "path",
@@ -6749,9 +8018,9 @@
         ]
       }
     },
-    "/projects/{project_id}/suggestions/{suggestion_id}/apply": {
+    "/v1/projects/{project_id}/suggestions/{suggestion_id}/apply": {
       "post": {
-        "operationId": "post_apply_suggestion_projects__project_id__suggestions__suggestion_id__apply_post",
+        "operationId": "post_apply_suggestion_v1_projects__project_id__suggestions__suggestion_id__apply_post",
         "parameters": [
           {
             "in": "path",
@@ -6833,9 +8102,9 @@
         ]
       }
     },
-    "/projects/{project_id}/voiceover/tts": {
+    "/v1/projects/{project_id}/voiceover/tts": {
       "post": {
-        "operationId": "post_voiceover_tts_projects__project_id__voiceover_tts_post",
+        "operationId": "post_voiceover_tts_v1_projects__project_id__voiceover_tts_post",
         "parameters": [
           {
             "in": "path",
@@ -6918,48 +8187,40 @@
         ]
       }
     },
-    "/ready": {
+    "/v1/usage": {
       "get": {
-        "operationId": "ready_ready_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadinessResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadinessResponse"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "summary": "Readiness check (PostgreSQL, Redis, storage)",
-        "tags": [
-          "health"
-        ]
-      }
-    },
-    "/share/{token}": {
-      "get": {
-        "operationId": "get_share_redirect_share__token__get",
+        "operationId": "get_usage_v1_usage_get",
         "parameters": [
           {
-            "in": "path",
-            "name": "token",
-            "required": true,
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
             "schema": {
-              "title": "Token",
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
             }
           }
         ],
@@ -6967,13 +8228,12 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/UsageResponse"
+                }
               }
             },
             "description": "Successful Response"
-          },
-          "307": {
-            "description": "Redirect to short-lived signed media URL"
           },
           "422": {
             "content": {
@@ -6986,9 +8246,30 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Resolve a 7-day share link into a fresh <=15-min signed storage URL",
+        "summary": "Return current billing period usage (used, limit, resets_on) for active business",
         "tags": [
-          "share"
+          "billing"
+        ]
+      }
+    },
+    "/v1/webhooks/razorpay": {
+      "post": {
+        "operationId": "post_razorpay_webhook_v1_webhooks_razorpay_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Verify Razorpay webhook HMAC signature, deduplicate, and enqueue worker processing",
+        "tags": [
+          "billing"
         ]
       }
     }

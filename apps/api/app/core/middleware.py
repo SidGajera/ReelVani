@@ -6,12 +6,17 @@ from collections.abc import Awaitable, Callable
 
 import brotli
 from fastapi import Request, Response
+from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import get_settings
+from app.core.errors import ErrorCode
+from app.core.http_cache import is_version_below
 from app.core.logging import reset_request_id, set_request_id
+
+_VERSION_EXEMPT_PATHS = ("/health", "/ready", "/v1/app/config", "/app/config", "/api/v1/health", "/webhooks/")
 
 access_log = logging.getLogger("reelvani.access")
 
@@ -115,14 +120,44 @@ class RequestContextAndTimingMiddleware(BaseHTTPMiddleware):
         request.state.request_id = rid
         token = set_request_id(rid)
         start = time.perf_counter()
-        threshold_ms = get_settings().slow_request_threshold_ms
+        s = get_settings()
+        threshold_ms = s.slow_request_threshold_ms
         try:
+            app_ver = request.headers.get("X-App-Version", "").strip()
+            path = request.url.path
+            if (
+                app_ver
+                and not any(path.startswith(p) for p in _VERSION_EXEMPT_PATHS)
+                and is_version_below(app_ver, s.min_app_version)
+            ):
+                return JSONResponse(
+                    {
+                        "code": ErrorCode.APP_UPDATE_REQUIRED.value,
+                        "message": f"Please update the Reelvani app to version {s.min_app_version} or newer.",
+                        "request_id": rid,
+                        "min_app_version": s.min_app_version,
+                        "update_url": s.app_update_url,
+                    },
+                    status_code=426,
+                    headers={"X-Request-ID": rid},
+                    media_type="application/problem+json",
+                )
             response = await call_next(request)
             duration_ms = round((time.perf_counter() - start) * 1000, 2)
             is_slow = duration_ms > threshold_ms
             response.headers["X-Request-ID"] = rid
             response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
             response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers.setdefault(
+                "Content-Security-Policy",
+                "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+            )
+            if s.app_env in ("staging", "production") or request.url.scheme == "https":
+                response.headers.setdefault(
+                    "Strict-Transport-Security",
+                    "max-age=31536000; includeSubDomains; preload",
+                )
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers["X-Response-Time-Ms"] = f"{duration_ms:.2f}"
 

@@ -16,6 +16,8 @@ from app.ai.schemas import (
 
 _RISKY_CLAIMS: tuple[tuple[str, str, str], ...] = (
     ("100% cure", "block", "Remove absolute medical cure claims."),
+    ("cures cancer", "block", "Remove absolute medical cure claims."),
+    ("cure cancer", "block", "Remove absolute medical cure claims."),
     ("guaranteed cure", "block", "Avoid guaranteed health outcome claims."),
     ("100% guaranteed", "warn", "Soften absolute guarantee wording."),
     ("zero side effects", "warn", "Clarify individual results can vary."),

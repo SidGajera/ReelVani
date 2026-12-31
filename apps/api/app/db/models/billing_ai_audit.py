@@ -49,12 +49,33 @@ class Subscription(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(20), default="active", server_default="active", nullable=False)
     period_start: Mapped[datetime] = mapped_column(TS_TYPE, nullable=False)
     period_end: Mapped[datetime] = mapped_column(TS_TYPE, nullable=False)
+    provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    provider_subscription_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     __table_args__ = (
         CheckConstraint(
             "status IN ('active', 'trialing', 'past_due', 'cancelled')",
             name="ck_subscriptions_status",
         ),
         Index("ix_subscriptions_business_status", "business_id", "status"),
+    )
+
+
+class BillingWebhookEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Idempotent inbound payment webhook log (non-tenant lookup before dispatch)."""
+
+    __tablename__ = "billing_webhook_events"
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    event_id: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
+    event_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    payload_json: Mapped[dict] = mapped_column(JSONB_TYPE, default=dict, server_default="{}", nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="received", server_default="received", nullable=False)
+    processed_at: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('received', 'processed', 'ignored', 'failed')",
+            name="ck_billing_webhook_events_status",
+        ),
+        Index("ix_billing_webhook_events_status_created", "status", "created_at"),
     )
 
 

@@ -44,6 +44,9 @@ class OtpVerifyBody(BaseModel):
     phone_e164: str = Field(..., max_length=20, examples=["+919876543210"])
     code: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
     device: str | None = Field(default=None, max_length=200)
+    device_id: uuid.UUID | None = None
+    platform: Literal["ios", "android", "web"] | None = None
+    app_version: str | None = Field(default=None, max_length=32)
 
     @field_validator("phone_e164")
     @classmethod
@@ -56,6 +59,9 @@ class RefreshBody(BaseModel):
 
     refresh_token: str = Field(..., min_length=16, max_length=512)
     device: str | None = Field(default=None, max_length=200)
+    device_id: uuid.UUID | None = None
+    platform: Literal["ios", "android", "web"] | None = None
+    app_version: str | None = Field(default=None, max_length=32)
 
 
 class LogoutBody(BaseModel):

@@ -205,10 +205,24 @@ async def create_generate_job(
             or 0
         )
         if used >= monthly_limit:
+            if ts.month == 12:
+                resets_on = ts.replace(year=ts.year + 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+            else:
+                resets_on = ts.replace(month=ts.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0)
             raise AppError(
                 402,
                 "quota_exceeded",
                 f"You have used all {monthly_limit} videos on your {plan_code} plan for this period.",
+                extra={
+                    "plan_code": plan_code,
+                    "used": used,
+                    "limit": monthly_limit,
+                    "resets_on": resets_on.isoformat(),
+                    "upgrade_plan": "studio",
+                    "upgrade_cta": "Upgrade to Studio for unlimited watermark-free 1080p videos.",
+                    "billing_enabled": s.billing_enabled,
+                    "watermark_free_on_upgrade": True,
+                },
             )
 
     running_biz = int(

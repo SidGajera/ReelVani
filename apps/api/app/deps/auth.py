@@ -9,11 +9,11 @@ from fastapi import Depends, Header
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import AppError
+from app.core.errors import AppError, ErrorCode
 from app.core.redis import get_redis
 from app.core.security import decode_access_token
 from app.db.models.business import BusinessMember
-from app.db.models.user import User
+from app.db.models.user import RefreshToken, User
 from app.db.session import get_async_db
 from app.db.tenant_scope import set_business_context
 from app.services.rate_limit import RateLimiter, RedisRateLimiter
@@ -61,7 +61,25 @@ async def get_current_user(
 
     user = (await db.scalars(select(User).where(User.id == user_id))).first()
     if user is None or user.status != "active":
-        raise AppError(401, "account_inactive", "Sign in to continue.")
+        raise AppError(401, ErrorCode.ACCOUNT_INACTIVE.value, "Sign in to continue.")
+
+    sid = payload.get("sid")
+    if isinstance(sid, str) and sid:
+        try:
+            family_uuid = uuid.UUID(sid)
+        except ValueError as exc:
+            raise AppError(401, ErrorCode.TOKEN_INVALID.value, "Sign in to continue.") from exc
+        active_sess = (
+            await db.scalars(
+                select(RefreshToken).where(
+                    RefreshToken.user_id == user.id,
+                    RefreshToken.family_id == family_uuid,
+                    RefreshToken.revoked_at.is_(None),
+                )
+            )
+        ).first()
+        if active_sess is None:
+            raise AppError(401, ErrorCode.SESSION_REVOKED.value, "This session was signed out. Please sign in again.")
     return user
 
 

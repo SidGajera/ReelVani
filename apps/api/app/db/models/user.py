@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, SmallInteger, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.compat import TS_TYPE, UUID_TYPE
+from app.db.compat import JSONB_TYPE, TS_TYPE, UUID_TYPE
 from app.db.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 
@@ -21,6 +21,8 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     language: Mapped[str] = mapped_column(String(2), default="gu", server_default="gu", nullable=False)
     status: Mapped[str] = mapped_column(String(16), default="active", server_default="active", nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
+    deletion_requested_at: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
+    deletion_scheduled_for: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
     __table_args__ = (
         CheckConstraint("language IN ('gu', 'hi', 'mr', 'en')", name="ck_users_language"),
         CheckConstraint("status IN ('active', 'suspended', 'deleted')", name="ck_users_status"),
@@ -79,7 +81,50 @@ class RefreshToken(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     expires_at: Mapped[datetime] = mapped_column(TS_TYPE, nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
     device: Mapped[str | None] = mapped_column(Text, nullable=True)
+    device_id: Mapped[uuid.UUID | None] = mapped_column(UUID_TYPE, nullable=True)
+    platform: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    app_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
     __table_args__ = (
         Index("ix_refresh_tokens_user_expires", "user_id", "expires_at"),
         Index("ix_refresh_tokens_family_id", "family_id"),
+        Index("ix_refresh_tokens_user_active", "user_id", "revoked_at"),
+    )
+
+
+class DevicePushToken(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Registered FCM/push tokens per user session (non-tenant)."""
+
+    __tablename__ = "device_push_tokens"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID_TYPE,
+        ForeignKey("users.id", name="fk_device_push_tokens_user_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID_TYPE,
+        ForeignKey("refresh_tokens.id", name="fk_device_push_tokens_session_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    platform: Mapped[str] = mapped_column(String(20), nullable=False)
+    token: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(TS_TYPE, server_default=func.now(), nullable=False)
+    __table_args__ = (
+        CheckConstraint("platform IN ('ios', 'android', 'web')", name="ck_device_push_tokens_platform"),
+        Index("ix_device_push_tokens_user_id", "user_id"),
+        Index("ix_device_push_tokens_session_id", "session_id"),
+    )
+
+
+class IdempotencyKey(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Stored API Idempotency-Key responses for safe mobile retries (non-tenant)."""
+
+    __tablename__ = "idempotency_keys"
+    scope_key: Mapped[str] = mapped_column(String(160), unique=True, nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    status_code: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    response_json: Mapped[dict] = mapped_column(JSONB_TYPE, default=dict, server_default="{}", nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(TS_TYPE, nullable=False)
+    __table_args__ = (
+        Index("ix_idempotency_keys_expires_at", "expires_at"),
     )

@@ -163,6 +163,9 @@ async def verify_otp(
     ip: str | None,
     user_agent: str | None,
     request_id: str,
+    device_id: uuid.UUID | None = None,
+    platform: str | None = None,
+    app_version: str | None = None,
     settings: Settings | None = None,
     now: datetime | None = None,
 ) -> AuthTokens:
@@ -238,6 +241,10 @@ async def verify_otp(
             expires_at=ts + timedelta(days=s.refresh_token_days),
             revoked_at=None,
             device=device,
+            device_id=device_id,
+            platform=platform,
+            app_version=app_version,
+            last_seen_at=ts,
             created_at=ts,
             updated_at=ts,
         )
@@ -260,6 +267,7 @@ async def verify_otp(
         subject=str(user.id),
         tenant_public_id="",
         minutes=s.access_token_minutes,
+        session_id=str(family_id),
     )
     record_login_outcome(success=True, request_id=request_id)
     return AuthTokens(
@@ -277,6 +285,9 @@ async def rotate_refresh_token(
     device: str | None,
     ip: str | None,
     user_agent: str | None,
+    device_id: uuid.UUID | None = None,
+    platform: str | None = None,
+    app_version: str | None = None,
     settings: Settings | None = None,
     now: datetime | None = None,
 ) -> AuthTokens:
@@ -341,6 +352,10 @@ async def rotate_refresh_token(
             expires_at=ts + timedelta(days=s.refresh_token_days),
             revoked_at=None,
             device=device or existing.device,
+            device_id=device_id or existing.device_id,
+            platform=platform or existing.platform,
+            app_version=app_version or existing.app_version,
+            last_seen_at=ts,
             created_at=ts,
             updated_at=ts,
         )
@@ -351,6 +366,7 @@ async def rotate_refresh_token(
         subject=str(user.id),
         tenant_public_id="",
         minutes=s.access_token_minutes,
+        session_id=str(existing.family_id),
     )
     return AuthTokens(
         access_token=access_token,

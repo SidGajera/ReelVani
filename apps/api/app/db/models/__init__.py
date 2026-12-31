@@ -5,6 +5,7 @@ from app.db.models.billing_ai_audit import (
     AiRoute,
     AiUsage,
     AuditLog,
+    BillingWebhookEvent,
     Plan,
     PromptTemplate,
     Subscription,
@@ -13,7 +14,14 @@ from app.db.models.billing_ai_audit import (
 from app.db.models.business import BrandMemory, Business, BusinessMember
 from app.db.models.jobs import OutboxEvent, PolicyCheck, RenderJob, RenderOutput
 from app.db.models.media import Asset, MusicTrack, Project, ProjectAsset
-from app.db.models.user import AdminUser, OtpCode, RefreshToken, User
+from app.db.models.user import (
+    AdminUser,
+    DevicePushToken,
+    IdempotencyKey,
+    OtpCode,
+    RefreshToken,
+    User,
+)
 
 TENANT_RLS_TABLES: tuple[str, ...] = (
     "businesses",
@@ -42,6 +50,9 @@ NON_TENANT_TABLES: tuple[str, ...] = (
     "ai_provider_settings",
     "prompt_templates",
     "music_tracks",
+    "billing_webhook_events",
+    "device_push_tokens",
+    "idempotency_keys",
 )
 
 __all__ = [
@@ -52,9 +63,12 @@ __all__ = [
     "Asset",
     "AuditLog",
     "Base",
+    "BillingWebhookEvent",
     "BrandMemory",
     "Business",
     "BusinessMember",
+    "DevicePushToken",
+    "IdempotencyKey",
     "MusicTrack",
     "NON_TENANT_TABLES",
     "OtpCode",
