@@ -12,6 +12,23 @@ test.describe("Step 11 customer flow (upload, edit, generate, progress, ready, d
       window.sessionStorage.setItem("rv_active_business_id", bizId);
     }, BIZ_ID);
 
+    await page.route("**/usage", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          business_id: BIZ_ID,
+          plan_code: "free",
+          used: 1,
+          limit: 3,
+          resets_on: "2027-01-01T00:00:00Z",
+          watermark_free: false,
+          max_minutes_per_video: 3,
+          billing_enabled: false,
+        }),
+      });
+    });
+
     await page.route("**/projects?limit=20", async (route) => {
       await route.fulfill({
         status: 200,
@@ -191,9 +208,10 @@ test.describe("Step 11 customer flow (upload, edit, generate, progress, ready, d
     await page.goto(`/studio/${PROJ_ID}/edit`);
     await expect(page.locator("body")).toBeVisible();
 
-    // 4. Generate options (P1-17) with Policy Shield warning allowed
+    // 4. Generate options (P1-17) with live plan-aware default + Policy Shield warning allowed
     await page.goto(`/studio/${PROJ_ID}/generate`);
     await expect(page.getByRole("heading", { name: "Choose outputs" })).toBeVisible();
+    await expect(page.getByText(/1\/3 used this period/)).toBeVisible();
     await expect(page.getByText("Warnings found (export still allowed)")).toBeVisible();
     await expect(page.getByText("Nothing posts without your approval. Easy undo anytime.")).toBeVisible();
     await page.getByRole("button", { name: /Generate \(/ }).click();

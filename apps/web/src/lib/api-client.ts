@@ -50,6 +50,7 @@ export type JobCancelResponse = components["schemas"]["JobCancelResponse"];
 export type RetryFailedResponse = components["schemas"]["RetryFailedResponse"];
 export type DownloadAllResponse = components["schemas"]["DownloadAllResponse"];
 export type ShareLinkResponse = components["schemas"]["ShareLinkResponse"];
+export type UsageResponse = components["schemas"]["UsageResponse"];
 
 export class ApiError extends Error {
   constructor(public user: UserError, public status?: number) {
@@ -537,6 +538,10 @@ export function createAssetShareLink(
     method: "POST",
     businessId,
   });
+}
+
+export function fetchUsage(businessId: string): Promise<UsageResponse> {
+  return api<UsageResponse>("/usage", { businessId });
 }
 
 export interface JobProgressEvent {

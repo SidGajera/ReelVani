@@ -114,6 +114,7 @@ export function JobProgressReadyView({ jobId }: { jobId: string }) {
         if (initial.state === "done" || initial.state === "failed" || initial.state === "cancelled" || initial.state === "partial") {
           return;
         }
+        let sawTerminal = false;
         await streamJobEvents(biz, jobId, ac.signal, (ev) => {
           setJob((prev) =>
             prev
@@ -127,9 +128,13 @@ export function JobProgressReadyView({ jobId }: { jobId: string }) {
               : prev,
           );
           if (ev.state === "done" || ev.state === "partial" || ev.state === "failed" || ev.state === "cancelled") {
+            sawTerminal = true;
             void loadJob(biz);
           }
         });
+        if (!sawTerminal && !ac.signal.aborted) {
+          startPolling(biz);
+        }
       } catch (err) {
         if (!ac.signal.aborted) {
           setError(err instanceof ApiError ? err.message : "Could not stream live updates; falling back to polling.");

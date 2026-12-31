@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ApiError,
+  fetchUsage,
   generateProject,
   getActiveBusinessId,
   runPolicyCheck,
   type GenerateOptions,
   type PolicyCheckResponse,
+  type UsageResponse,
 } from "@/lib/api-client";
 import { routes } from "@/lib/routes";
 import { Badge, Button, Container } from "@/components/ui";
@@ -37,6 +39,7 @@ export function GenerateOptionsView({ projectId }: { projectId: string }) {
   const router = useRouter();
   const [businessId, setBusinessId] = useState("");
   const [planCode, setPlanCode] = useState<"free" | "studio">("free");
+  const [usage, setUsage] = useState<UsageResponse | null>(null);
   const [options, setOptions] = useState<GenerateOptions>({
     reel_9_16: true,
     square_1_1: false,
@@ -61,11 +64,18 @@ export function GenerateOptionsView({ projectId }: { projectId: string }) {
         return;
       }
       if (active) setBusinessId(biz);
-      try {
-        const res = await runPolicyCheck(biz, projectId);
-        if (active) setPolicy(res);
-      } catch {
-        // Policy check remains retryable via button.
+      const [usageRes, policyRes] = await Promise.allSettled([
+        fetchUsage(biz),
+        runPolicyCheck(biz, projectId),
+      ]);
+      if (!active) return;
+      if (usageRes.status === "fulfilled") {
+        setUsage(usageRes.value);
+        const resolvedPlan = usageRes.value.plan_code === "studio" ? "studio" : "free";
+        applyPlanDefault(resolvedPlan);
+      }
+      if (policyRes.status === "fulfilled") {
+        setPolicy(policyRes.value);
       }
     }
     void init();
@@ -169,6 +179,11 @@ export function GenerateOptionsView({ projectId }: { projectId: string }) {
                 {planCode === "free"
                   ? "Free plan: includes subtle Reelvani mark on exported video."
                   : "Studio plan: watermark-free defaults with language and hook variants."}
+                {usage
+                  ? usage.limit === null
+                    ? " (Unlimited videos)"
+                    : ` (${usage.used}/${usage.limit} used this period)`
+                  : ""}
               </p>
             </div>
             <div className="flex gap-2">
