@@ -2,7 +2,7 @@
 
 Every job sets transaction-scoped `app.business_id` (AGENTS.md rule t3) before reading/writing
 tenant rows, persists progress/state to PostgreSQL, and publishes live updates to Redis pub/sub.
-Stub tasks MUST return state=failed with error_code="not_implemented" (never "done").
+All tasks perform real bounded work (no stub `not_implemented` handlers remain).
 """
 from __future__ import annotations
 
@@ -16,8 +16,13 @@ from arq.connections import RedisSettings
 from redis.asyncio import Redis
 
 from worker.db_ops import (
+    apply_billing_webhook_idempotent,
+    load_job_export_storage_keys,
+    load_project_primary_source_key,
     load_render_context,
+    persist_analysis_results,
     persist_render_output_result,
+    persist_thumbnail_asset,
     set_tenant_scope,
     update_asset_verification,
     update_job_state_and_publish,
@@ -32,7 +37,16 @@ from worker.queues import (
     load_worker_config,
 )
 from worker.storage import build_storage_from_env
-from worker.tasks import analyze, background, send_sms, thumbnail, transcribe, verify_and_process
+from worker.tasks import (
+    account_purge,
+    analyze,
+    background,
+    billing_webhook,
+    send_sms,
+    thumbnail,
+    transcribe,
+    verify_and_process,
+)
 from worker.tasks.render import render_job_outputs
 
 load_worker_env()
@@ -138,7 +152,7 @@ async def _record_outcome_if_job_exists(
 
 
 async def run_media_job(ctx: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
-    """Dispatch media-queue jobs to real handlers; unwired stubs fail with not_implemented."""
+    """Dispatch media-queue jobs to real handlers."""
     topic, business_id, job_id, inner = _extract_ids(payload)
     envelope = JobEnvelope(
         job_id=job_id or "unknown",
@@ -160,7 +174,24 @@ async def run_media_job(ctx: dict[str, Any], payload: dict[str, Any]) -> dict[st
     elif topic == "storage.cleanup":
         outcome = await background.handle_storage_cleanup(envelope)
     elif topic == "export.zip_build":
-        outcome = await background.handle_export_zip_build(envelope)
+        storage = ctx.get("storage") or build_storage_from_env()
+        zip_params = dict(inner)
+        if not zip_params.get("storage_keys") and business_id and job_id:
+            pool = await _ensure_pg_pool(ctx)
+            async with pool.acquire() as conn, conn.transaction():
+                await set_tenant_scope(conn, business_id)
+                zip_params["storage_keys"] = await load_job_export_storage_keys(
+                    conn, business_id=business_id, job_id=job_id
+                )
+        zip_env = JobEnvelope(
+            job_id=envelope.job_id,
+            tenant_id=envelope.tenant_id,
+            task=envelope.task,
+            idempotency_key=envelope.idempotency_key,
+            request_id=envelope.request_id,
+            params=zip_params,
+        )
+        outcome = await background.handle_export_zip_build(zip_env, storage=storage)
     elif topic == "asset.verify_and_process":
         asset_id = str(inner.get("asset_id") or "")
         storage_key = str(inner.get("storage_key") or "")
@@ -233,13 +264,46 @@ async def run_media_job(ctx: dict[str, Any], payload: dict[str, Any]) -> dict[st
             "status": inspection.status,
             "reason": inspection.reason,
         }
+    elif topic == "account.purge":
+        outcome = await account_purge.handle_account_purge(envelope)
+    elif topic == "billing.webhook.process":
+        pool = await _ensure_pg_pool(ctx)
+        redis_client = await _ensure_redis(ctx)
+
+        async def _apply(normalized: dict[str, Any]) -> str:
+            async with pool.acquire() as conn, conn.transaction():
+                return await apply_billing_webhook_idempotent(
+                    conn,
+                    redis_client=redis_client,
+                    normalized=normalized,
+                )
+
+        outcome = await billing_webhook.handle_billing_webhook(envelope, apply_fn=_apply)
     elif topic == "thumbnail":
-        outcome = await thumbnail.handle(envelope)
+        storage = ctx.get("storage") or build_storage_from_env()
+        outcome = await thumbnail.handle(envelope, storage=storage)
+        if (
+            outcome.state == JobState.DONE
+            and business_id
+            and outcome.outputs.get("storage_key")
+            and os.environ.get("WORKER_DATABASE_URL")
+        ):
+            pool = await _ensure_pg_pool(ctx)
+            async with pool.acquire() as conn, conn.transaction():
+                await set_tenant_scope(conn, business_id)
+                await persist_thumbnail_asset(
+                    conn,
+                    business_id=business_id,
+                    storage_key=str(outcome.outputs["storage_key"]),
+                    bytes_written=int(outcome.outputs.get("bytes", 0)),
+                    width=int(outcome.outputs.get("width", 320)),
+                    sha256=str(outcome.outputs.get("sha256", "")),
+                )
     else:
         outcome = JobOutcome(
             state=JobState.FAILED,
-            error_code="not_implemented",
-            error_message=f"No handler implemented for media topic '{topic}'",
+            error_code="unknown_topic",
+            error_message=f"No handler registered for media topic '{topic}'",
         )
 
     if outcome.state == JobState.FAILED and os.environ.get("WORKER_DATABASE_URL"):
@@ -267,31 +331,109 @@ async def run_media_job(ctx: dict[str, Any], payload: dict[str, Any]) -> dict[st
 
 
 async def run_asr_job(ctx: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
-    """Dispatch ASR/analysis jobs; currently stubbed -> returns failed/not_implemented."""
+    """Dispatch real ASR transcription and FFmpeg analysis jobs under RLS."""
     topic, business_id, job_id, inner = _extract_ids(payload)
+    pool = await _ensure_pg_pool(ctx)
+    redis_client = await _ensure_redis(ctx)
+    storage = ctx.get("storage") or build_storage_from_env()
+
+    project_id = str(inner.get("project_id") or "")
+    storage_key = str(inner.get("storage_key") or "")
+    language = str(inner.get("language") or "en")
+    include_hook_check = bool(inner.get("include_hook_check", True))
+
+    if business_id and job_id:
+        async with pool.acquire() as conn, conn.transaction():
+            await set_tenant_scope(conn, business_id)
+            exists = await conn.fetchval(
+                "SELECT 1 FROM render_jobs WHERE id = $1::uuid AND business_id = $2::uuid",
+                job_id,
+                business_id,
+            )
+            if exists:
+                await update_job_state_and_publish(
+                    conn,
+                    redis_client=redis_client,
+                    business_id=business_id,
+                    job_id=job_id,
+                    state=JobState.RUNNING.value,
+                    progress_pct=15,
+                    stage="transcribing",
+                    mark_started=True,
+                    increment_attempt=True,
+                )
+            if not storage_key and project_id:
+                _aid, resolved_key = await load_project_primary_source_key(
+                    conn, business_id=business_id, project_id=project_id
+                )
+                storage_key = resolved_key or ""
+
+    params = dict(inner)
+    if storage_key:
+        params["storage_key"] = storage_key
+    params["language"] = language
+    params["include_hook_check"] = include_hook_check
+
     envelope = JobEnvelope(
         job_id=job_id or "unknown",
         tenant_id=business_id or "-",
         task=topic or "asr",
         idempotency_key=str(inner.get("idempotency_key") or job_id or "none"),
         request_id=str(inner.get("request_id") or "-"),
-        params=inner,
+        params=params,
     )
-    if topic == "analyze":
-        outcome = await analyze.handle(envelope)
-    else:
-        outcome = await transcribe.handle(envelope)
 
-    pool = await _ensure_pg_pool(ctx)
-    redis_client = await _ensure_redis(ctx)
-    await _record_outcome_if_job_exists(
-        pool,
-        redis_client,
-        business_id=business_id,
-        job_id=job_id,
-        outcome=outcome,
-        stage=topic or "asr",
-    )
+    if topic == "analyze":
+        outcome = await analyze.handle(envelope, storage=storage)
+    else:
+        tx_outcome = await transcribe.handle(envelope, storage=storage)
+        if tx_outcome.state != JobState.DONE:
+            outcome = tx_outcome
+        else:
+            analyze_env = JobEnvelope(
+                job_id=envelope.job_id,
+                tenant_id=envelope.tenant_id,
+                task="analyze",
+                idempotency_key=f"{envelope.idempotency_key}:analyze",
+                request_id=envelope.request_id,
+                params={**params, "transcript": tx_outcome.outputs},
+            )
+            outcome = await analyze.handle(analyze_env, storage=storage)
+
+    if outcome.state == JobState.DONE and business_id and job_id:
+        raw_suggestions = outcome.outputs.get("suggestions")
+        suggestions = raw_suggestions if isinstance(raw_suggestions, list) else []
+        hook_score = outcome.outputs.get("hook_score")
+        hook_fix = outcome.outputs.get("hook_fix")
+        tx_meta = outcome.outputs.get("transcript")
+        async with pool.acquire() as conn, conn.transaction():
+            await set_tenant_scope(conn, business_id)
+            exists = await conn.fetchval(
+                "SELECT 1 FROM render_jobs WHERE id = $1::uuid AND business_id = $2::uuid",
+                job_id,
+                business_id,
+            )
+            if exists:
+                await persist_analysis_results(
+                    conn,
+                    redis_client=redis_client,
+                    business_id=business_id,
+                    job_id=job_id,
+                    project_id=project_id,
+                    suggestions=suggestions,
+                    hook_score=int(hook_score) if isinstance(hook_score, (int, float)) else None,
+                    hook_fix=str(hook_fix) if hook_fix is not None else None,
+                    transcript=tx_meta if isinstance(tx_meta, dict) else outcome.outputs,
+                )
+    else:
+        await _record_outcome_if_job_exists(
+            pool,
+            redis_client,
+            business_id=business_id,
+            job_id=job_id,
+            outcome=outcome,
+            stage=topic or "asr",
+        )
     return {
         "queue": QUEUE_ASR,
         "topic": topic,

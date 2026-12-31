@@ -149,17 +149,113 @@ async def test_enqueue_to_arq_targets_exact_queue_and_function() -> None:
 
 
 @pytest.mark.asyncio
-async def test_stub_tasks_return_failed_not_implemented() -> None:
-    for fn, topic in (
-        (handle_email_verify, "auth.email.verify"),
-        (handle_usage_record, "usage.record"),
-        (handle_receipt_send, "receipt.send"),
-        (handle_storage_cleanup, "storage.cleanup"),
-        (handle_export_zip_build, "export.zip_build"),
-        (transcribe.handle, "transcribe"),
-        (analyze.handle, "analyze"),
-        (thumbnail.handle, "thumbnail"),
+async def test_no_task_returns_not_implemented_and_real_tasks_run(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import shutil
+    import subprocess
+    import zipfile
+
+    ffmpeg_bin = shutil.which("ffmpeg")
+    assert ffmpeg_bin is not None, "ffmpeg must be installed for real worker task tests"
+
+    sample_mp4 = tmp_path / "sample.mp4"
+    proc = subprocess.run(  # noqa: S603
+        [
+            ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "color=c=0x111827:s=320x568:r=30:d=3",
+            "-f", "lavfi", "-i", "aevalsrc=0.4*sin(2*PI*440*t)*lt(t\\,1.2)+0.4*sin(2*PI*440*t)*gt(t\\,2.1):s=48000:d=3",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "96k",
+            str(sample_mp4),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+
+    # 1. Real thumbnail extraction produces a valid JPEG.
+    thumb_out = tmp_path / "thumb.jpg"
+    th_outcome = await thumbnail.handle(
+        JobEnvelope(
+            "j-thumb",
+            "b1",
+            "thumbnail",
+            "k-thumb",
+            params={"input_path": str(sample_mp4), "output_path": str(thumb_out), "width": 320},
+        )
+    )
+    assert th_outcome.state == JobState.DONE
+    assert th_outcome.error_code != "not_implemented"
+    assert thumb_out.exists() and thumb_out.stat().st_size > 0
+    assert thumb_out.read_bytes().startswith(b"\xff\xd8\xff")
+
+    # 2. Real transcribe runs FFmpeg VAD (or faster-whisper if installed) and detects silence.
+    tx_outcome = await transcribe.handle(
+        JobEnvelope(
+            "j-tx",
+            "b1",
+            "transcribe",
+            "k-tx",
+            params={"input_path": str(sample_mp4), "language": "en"},
+        )
+    )
+    assert tx_outcome.state == JobState.DONE
+    assert tx_outcome.error_code != "not_implemented"
+    assert tx_outcome.outputs["duration_ms"] >= 2500
+    assert tx_outcome.outputs["has_audio"] is True
+    assert len(tx_outcome.outputs["silence_ranges"]) >= 1
+
+    # 3. Real analyze produces dead-air + hook suggestions.
+    an_outcome = await analyze.handle(
+        JobEnvelope(
+            "j-an",
+            "b1",
+            "analyze",
+            "k-an",
+            params={"input_path": str(sample_mp4), "language": "en", "include_hook_check": True},
+        )
+    )
+    assert an_outcome.state == JobState.DONE
+    assert an_outcome.error_code != "not_implemented"
+    kinds = {s["kind"] for s in an_outcome.outputs["suggestions"]}
+    assert "dead_air" in kinds
+    assert "hook_fix" in kinds
+    assert isinstance(an_outcome.outputs["hook_score"], int)
+
+    # 4. Background handlers never return not_implemented.
+    for fn, topic, params in (
+        (handle_email_verify, "auth.email.verify", {"user_id": "u1", "token": "t1"}),
+        (handle_usage_record, "usage.record", {"kind": "render", "units": 1}),
+        (handle_receipt_send, "receipt.send", {"receipt_id": "r1"}),
+        (handle_storage_cleanup, "storage.cleanup", {"max_age_seconds": 3600}),
+        (handle_export_zip_build, "export.zip_build", {}),
     ):
-        outcome = await fn(JobEnvelope("j-stub", "b1", topic, f"k-{topic}"))
-        assert outcome.state == JobState.FAILED, f"{topic} must fail, not fake done"
-        assert outcome.error_code == "not_implemented", f"{topic} must return not_implemented"
+        outcome = await fn(JobEnvelope("j-bg", "b1", topic, f"k-{topic}", params=params))
+        assert outcome.error_code != "not_implemented", f"{topic} must not return not_implemented"
+
+    # Also test real ZIP packaging via storage adapter.
+    class _MemStore:
+        def __init__(self) -> None:
+            self.blobs: dict[str, bytes] = {"b1/a1/out.mp4": b"mp4data"}
+
+        async def download_to_path(self, key: str, dest) -> None:  # type: ignore[no-untyped-def]
+            dest.write_bytes(self.blobs[key])
+
+        async def upload_from_path(self, src, key: str, content_type: str) -> int:  # type: ignore[no-untyped-def]
+            _ = content_type
+            data = src.read_bytes()
+            self.blobs[key] = data
+            return len(data)
+
+    mem = _MemStore()
+    z_out = await handle_export_zip_build(
+        JobEnvelope("j-zip", "b1", "export.zip_build", "k-zip", params={"storage_keys": ["b1/a1/out.mp4"]}),
+        storage=mem,
+        scratch_root=tmp_path,
+    )
+    assert z_out.state == JobState.DONE
+    zip_key = str(z_out.outputs["storage_key"])
+    zip_check = tmp_path / "check.zip"
+    zip_check.write_bytes(mem.blobs[zip_key])
+    with zipfile.ZipFile(zip_check, "r") as zf:
+        assert "out.mp4" in zf.namelist()

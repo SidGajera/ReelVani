@@ -332,3 +332,280 @@ async def update_asset_verification(
         duration_ms,
         sha256,
     )
+
+
+async def load_project_primary_source_key(
+    conn: asyncpg.Connection,
+    *,
+    business_id: str,
+    project_id: str,
+) -> tuple[str | None, str | None]:
+    """Return (asset_id, storage_key) for the primary clip in a project under RLS."""
+    proj_row = await conn.fetchrow(
+        """
+        SELECT edl_json
+        FROM projects
+        WHERE id = $1::uuid AND business_id = $2::uuid AND deleted_at IS NULL
+        """,
+        project_id,
+        business_id,
+    )
+    if proj_row is not None:
+        edl = _decode_json(proj_row["edl_json"])
+        raw_clips = edl.get("video_clips")
+        clips: list[Any] = raw_clips if isinstance(raw_clips, list) else []
+        for clip in clips:
+            if isinstance(clip, dict) and clip.get("source_asset_id"):
+                aid = str(clip["source_asset_id"])
+                row = await conn.fetchrow(
+                    """
+                    SELECT id, storage_key
+                    FROM assets
+                    WHERE id = $1::uuid AND business_id = $2::uuid AND deleted_at IS NULL
+                    """,
+                    aid,
+                    business_id,
+                )
+                if row is not None:
+                    return str(row["id"]), str(row["storage_key"])
+
+    fallback = await conn.fetchrow(
+        """
+        SELECT id, storage_key
+        FROM assets
+        WHERE business_id = $1::uuid
+          AND kind = 'source_video'
+          AND status = 'ready'
+          AND deleted_at IS NULL
+        ORDER BY created_at DESC
+        LIMIT 1
+        """,
+        business_id,
+    )
+    if fallback is not None:
+        return str(fallback["id"]), str(fallback["storage_key"])
+    return None, None
+
+
+async def persist_analysis_results(
+    conn: asyncpg.Connection,
+    *,
+    redis_client: Redis | None,
+    business_id: str,
+    job_id: str,
+    project_id: str,
+    suggestions: list[dict[str, Any]],
+    hook_score: int | None,
+    hook_fix: str | None,
+    transcript: dict[str, Any],
+) -> None:
+    """Persist real ASR/analysis suggestions and hook check into render_jobs.options_json."""
+    existing_raw = await conn.fetchval(
+        "SELECT options_json FROM render_jobs WHERE id = $1::uuid AND business_id = $2::uuid",
+        job_id,
+        business_id,
+    )
+    options = _decode_json(existing_raw)
+    options["suggestions"] = suggestions
+    options["hook_score"] = hook_score
+    options["hook_fix"] = hook_fix
+    options["transcript"] = {
+        "engine": transcript.get("engine"),
+        "language": transcript.get("language"),
+        "duration_ms": transcript.get("duration_ms"),
+        "has_audio": transcript.get("has_audio"),
+        "text": transcript.get("text", ""),
+        "storage_key": transcript.get("storage_key"),
+        "silence_count": len(transcript.get("silence_ranges", []) or []),
+        "speech_count": len(transcript.get("speech_ranges", []) or []),
+    }
+    await conn.execute(
+        """
+        UPDATE render_jobs
+        SET options_json = $3::jsonb,
+            updated_at = now()
+        WHERE id = $1::uuid AND business_id = $2::uuid
+        """,
+        job_id,
+        business_id,
+        json.dumps(options),
+    )
+    _ = project_id
+    await update_job_state_and_publish(
+        conn,
+        redis_client=redis_client,
+        business_id=business_id,
+        job_id=job_id,
+        state="done",
+        progress_pct=100,
+        stage="done",
+        error_code=None,
+        mark_finished=True,
+    )
+
+
+async def persist_thumbnail_asset(
+    conn: asyncpg.Connection,
+    *,
+    business_id: str,
+    storage_key: str,
+    bytes_written: int,
+    width: int,
+    sha256: str,
+) -> str:
+    """Upsert a generated JPEG thumbnail asset row under RLS."""
+    asset_id = str(uuid.uuid4())
+    await conn.execute(
+        """
+        INSERT INTO assets (
+            id, business_id, kind, storage_key, bytes, mime, width, status, sha256, created_at, updated_at
+        )
+        VALUES ($1::uuid, $2::uuid, 'thumbnail', $3, $4, 'image/jpeg', $5, 'ready', $6, now(), now())
+        ON CONFLICT (storage_key) DO UPDATE
+          SET bytes = EXCLUDED.bytes, width = EXCLUDED.width, sha256 = EXCLUDED.sha256,
+              status = 'ready', updated_at = now()
+        """,
+        asset_id,
+        business_id,
+        storage_key,
+        max(0, int(bytes_written)),
+        max(0, int(width)),
+        sha256,
+    )
+    fetched = await conn.fetchval(
+        "SELECT id FROM assets WHERE business_id = $1::uuid AND storage_key = $2",
+        business_id,
+        storage_key,
+    )
+    return str(fetched) if fetched is not None else asset_id
+
+
+async def load_job_export_storage_keys(
+    conn: asyncpg.Connection,
+    *,
+    business_id: str,
+    job_id: str,
+) -> list[str]:
+    """Return storage_keys for completed render outputs of a job under RLS."""
+    rows = await conn.fetch(
+        """
+        SELECT a.storage_key
+        FROM render_outputs ro
+        JOIN assets a ON a.id = ro.asset_id AND a.business_id = ro.business_id
+        WHERE ro.render_job_id = $1::uuid
+          AND ro.business_id = $2::uuid
+          AND ro.state = 'done'
+          AND a.deleted_at IS NULL
+        ORDER BY ro.created_at ASC
+        """,
+        job_id,
+        business_id,
+    )
+    return [str(r["storage_key"]) for r in rows]
+
+
+async def apply_billing_webhook_idempotent(
+    conn: asyncpg.Connection,
+    *,
+    redis_client: Redis | None,
+    normalized: dict[str, Any],
+) -> str:
+    """Apply a verified billing webhook once, updating subscriptions under RLS."""
+    event_id = str(normalized["event_id"])
+    row = await conn.fetchrow(
+        "SELECT id, status FROM billing_webhook_events WHERE event_id = $1 FOR UPDATE",
+        event_id,
+    )
+    if row is not None and str(row["status"]) == "processed":
+        return "duplicate"
+
+    business_id = str(normalized["business_id"])
+    plan_code = str(normalized["plan_code"])
+    sub_status = str(normalized["subscription_status"])
+    provider = str(normalized["provider"])
+    provider_sub_id = normalized.get("provider_subscription_id")
+    period_start = normalized["period_start"]
+    period_end = normalized["period_end"]
+
+    await set_tenant_scope(conn, business_id)
+    plan_id = await conn.fetchval("SELECT id FROM plans WHERE code = $1", plan_code)
+    if plan_id is None:
+        plan_id = await conn.fetchval("SELECT id FROM plans WHERE code = 'studio'")
+    if plan_id is None:
+        raise LookupError(f"Plan not found: {plan_code}")
+
+    existing_sub_id = None
+    if provider_sub_id:
+        existing_sub_id = await conn.fetchval(
+            """
+            SELECT id FROM subscriptions
+            WHERE business_id = $1::uuid AND provider_subscription_id = $2
+            """,
+            business_id,
+            str(provider_sub_id),
+        )
+    if existing_sub_id is None:
+        existing_sub_id = await conn.fetchval(
+            """
+            SELECT id FROM subscriptions
+            WHERE business_id = $1::uuid
+            ORDER BY period_end DESC
+            LIMIT 1
+            """,
+            business_id,
+        )
+
+    if existing_sub_id is not None:
+        await conn.execute(
+            """
+            UPDATE subscriptions
+            SET plan_id = $2::uuid,
+                status = $3,
+                period_start = $4,
+                period_end = $5,
+                provider = $6,
+                provider_subscription_id = COALESCE($7, provider_subscription_id),
+                updated_at = now()
+            WHERE id = $1::uuid AND business_id = $8::uuid
+            """,
+            str(existing_sub_id),
+            str(plan_id),
+            sub_status,
+            period_start,
+            period_end,
+            provider,
+            str(provider_sub_id) if provider_sub_id else None,
+            business_id,
+        )
+    else:
+        await conn.execute(
+            """
+            INSERT INTO subscriptions (
+                id, business_id, plan_id, status, period_start, period_end,
+                provider, provider_subscription_id, created_at, updated_at
+            )
+            VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, now(), now())
+            """,
+            str(uuid.uuid4()),
+            business_id,
+            str(plan_id),
+            sub_status,
+            period_start,
+            period_end,
+            provider,
+            str(provider_sub_id) if provider_sub_id else None,
+        )
+
+    if row is not None:
+        await conn.execute(
+            """
+            UPDATE billing_webhook_events
+            SET status = 'processed', processed_at = now(), updated_at = now()
+            WHERE id = $1::uuid
+            """,
+            str(row["id"]),
+        )
+    if redis_client is not None:
+        metric_key = "metrics:checkout:succeeded" if sub_status == "active" else "metrics:checkout:failed"
+        await redis_client.incr(metric_key)
+    return "processed"

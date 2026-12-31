@@ -268,6 +268,26 @@ async def verify_asset_file(
     if basic.status != "ready":
         return AssetInspectionResult(status="rejected", reason=basic.reason, actual_bytes=actual_bytes)
 
+    # Optional ClamAV antivirus scan hook (runs only when CLAMAV_HOST env var is set).
+    from worker.tasks.antivirus import scan_file_clamav
+
+    try:
+        av = await scan_file_clamav(path)
+    except Exception:  # noqa: BLE001
+        return AssetInspectionResult(
+            status="retry",
+            reason="antivirus_transient_error",
+            retryable=True,
+            actual_bytes=actual_bytes,
+        )
+    if av.status == "infected":
+        return AssetInspectionResult(
+            status="rejected",
+            reason="malware_detected",
+            retryable=False,
+            actual_bytes=actual_bytes,
+        )
+
     width: int | None = None
     height: int | None = None
     duration_ms: int | None = None
