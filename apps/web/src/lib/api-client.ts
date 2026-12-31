@@ -39,6 +39,17 @@ export type SuggestionsResponse = components["schemas"]["SuggestionsResponse"];
 export type SuggestionItem = components["schemas"]["SuggestionItem"];
 export type InstructionPreviewResponse = components["schemas"]["InstructionPreviewResponse"];
 export type AnalyzeResponse = components["schemas"]["AnalyzeResponse"];
+export type ProjectListResponse = components["schemas"]["ProjectListResponse"];
+export type ProjectResponse = components["schemas"]["ProjectResponse"];
+export type PolicyCheckResponse = components["schemas"]["PolicyCheckResponse"];
+export type GenerateOptions = components["schemas"]["GenerateOptions"];
+export type GenerateResponse = components["schemas"]["GenerateResponse"];
+export type JobResponse = components["schemas"]["JobResponse"];
+export type JobOutputItem = components["schemas"]["JobOutputItem"];
+export type JobCancelResponse = components["schemas"]["JobCancelResponse"];
+export type RetryFailedResponse = components["schemas"]["RetryFailedResponse"];
+export type DownloadAllResponse = components["schemas"]["DownloadAllResponse"];
+export type ShareLinkResponse = components["schemas"]["ShareLinkResponse"];
 
 export class ApiError extends Error {
   constructor(public user: UserError, public status?: number) {
@@ -430,4 +441,154 @@ export function applyProjectSuggestion(
     method: "POST",
     businessId,
   });
+}
+
+export function fetchProjects(businessId: string): Promise<ProjectListResponse> {
+  return api<ProjectListResponse>("/projects?limit=20", { businessId });
+}
+
+export function createProject(
+  businessId: string,
+  title: string,
+  edl?: EdlDocument,
+): Promise<ProjectResponse> {
+  return api<ProjectResponse>("/projects", {
+    method: "POST",
+    body: JSON.stringify(edl ? { title, edl } : { title }),
+    businessId,
+  });
+}
+
+export function runPolicyCheck(
+  businessId: string,
+  projectId: string,
+  opts: { transcript_text?: string; has_organic_proof?: boolean } = {},
+): Promise<PolicyCheckResponse> {
+  return api<PolicyCheckResponse>(`/projects/${projectId}/policy-check`, {
+    method: "POST",
+    body: JSON.stringify(opts),
+    businessId,
+  });
+}
+
+export function fetchLatestPolicyCheck(
+  businessId: string,
+  projectId: string,
+): Promise<PolicyCheckResponse> {
+  return api<PolicyCheckResponse>(`/projects/${projectId}/policy-check`, { businessId });
+}
+
+export function generateProject(
+  businessId: string,
+  projectId: string,
+  idempotencyKey: string,
+  options: GenerateOptions,
+): Promise<GenerateResponse> {
+  return api<GenerateResponse>(`/projects/${projectId}/generate`, {
+    method: "POST",
+    body: JSON.stringify({ idempotency_key: idempotencyKey, options }),
+    businessId,
+  });
+}
+
+export function fetchJob(businessId: string, jobId: string): Promise<JobResponse> {
+  return api<JobResponse>(`/jobs/${jobId}`, { businessId });
+}
+
+export function cancelJob(businessId: string, jobId: string): Promise<JobCancelResponse> {
+  return api<JobCancelResponse>(`/jobs/${jobId}/cancel`, {
+    method: "POST",
+    businessId,
+  });
+}
+
+export function retryFailedOutputs(
+  businessId: string,
+  jobId: string,
+): Promise<RetryFailedResponse> {
+  return api<RetryFailedResponse>(`/jobs/${jobId}/retry-failed`, {
+    method: "POST",
+    businessId,
+  });
+}
+
+export function requestDownloadAllZip(
+  businessId: string,
+  jobId: string,
+): Promise<DownloadAllResponse> {
+  return api<DownloadAllResponse>(`/jobs/${jobId}/download-all`, {
+    method: "POST",
+    businessId,
+  });
+}
+
+export function getAssetDownloadUrl(
+  businessId: string,
+  assetId: string,
+): Promise<SignedAssetUrlResponse> {
+  return api<SignedAssetUrlResponse>(`/assets/${assetId}/url?download=1`, { businessId });
+}
+
+export function createAssetShareLink(
+  businessId: string,
+  assetId: string,
+): Promise<ShareLinkResponse> {
+  return api<ShareLinkResponse>(`/assets/${assetId}/share-link`, {
+    method: "POST",
+    businessId,
+  });
+}
+
+export interface JobProgressEvent {
+  job_id?: string;
+  state?: string;
+  progress_pct?: number;
+  stage?: string | null;
+  error_code?: string | null;
+}
+
+/**
+ * Subscribe to authenticated SSE progress events (falls back to polling on error).
+ */
+export async function streamJobEvents(
+  businessId: string,
+  jobId: string,
+  signal: AbortSignal,
+  onEvent: (event: JobProgressEvent) => void,
+): Promise<void> {
+  const headers = new Headers({ Accept: "text/event-stream" });
+  const token = getAccessToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (businessId) headers.set("X-Business-Id", businessId);
+
+  const res = await fetch(apiUrl(`/jobs/${jobId}/events`), {
+    headers,
+    signal,
+    credentials: "include",
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`SSE unavailable (${res.status})`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (!signal.aborted) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() ?? "";
+    for (const frame of frames) {
+      const dataLine = frame.split("\n").find((l) => l.startsWith("data:"));
+      if (!dataLine) continue;
+      const raw = dataLine.slice(5).trim();
+      if (!raw) continue;
+      try {
+        onEvent(JSON.parse(raw) as JobProgressEvent);
+      } catch {
+        // Ignore keepalive or malformed frame.
+      }
+    }
+  }
 }

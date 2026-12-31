@@ -213,7 +213,13 @@ export function VideoEditor({ projectId }: VideoEditorProps) {
     pushEdl({
       ...edl,
       audio: {
-        ...(edl.audio ?? { ducking_enabled: true, ducking_db: -12 }),
+        ...(edl.audio ?? {
+          ducking_enabled: true,
+          ducking_db: -12,
+          voiceover_source: "none",
+          tts_user_confirmed: false,
+          voice_clone_detected: false,
+        }),
         eq_preset: preset,
       },
     });

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { VideoEditor } from "@/components/studio/video-editor";
+import { VideoEditorLoader } from "@/components/studio/video-editor-loader";
 
 export const metadata: Metadata = {
   title: "Edit reel",
@@ -12,5 +12,5 @@ export default async function EditProjectPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = await params;
-  return <VideoEditor projectId={projectId} />;
+  return <VideoEditorLoader projectId={projectId} />;
 }

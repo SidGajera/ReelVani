@@ -1,0 +1,21 @@
+{
+  "ci": {
+    "collect": {
+      "url": [
+        "http://127.0.0.1:3100/",
+        "http://127.0.0.1:3100/intro"
+      ],
+      "numberOfRuns": 1,
+      "settings": {
+        "preset": "mobile"
+      }
+    },
+    "assert": {
+      "assertions": {
+        "categories:performance": ["error", { "minScore": 0.9 }],
+        "categories:accessibility": ["warn", { "minScore": 0.9 }],
+        "total-byte-weight": ["warn", { "maxNumericValue": 300000 }]
+      }
+    }
+  }
+}

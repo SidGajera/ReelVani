@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { routes } from "@/lib/routes";
@@ -14,6 +14,13 @@ export function IntroSlider() {
   const startX = useRef<number | null>(null);
   const isLast = index === INTRO_SLIDES.length - 1;
   const slide = INTRO_SLIDES[index] ?? INTRO_SLIDES[0];
+
+  useEffect(() => {
+    // Prefetch sign-in route and next slide media slot ahead of navigation.
+    if (index >= INTRO_SLIDES.length - 2) {
+      router.prefetch(routes.signIn);
+    }
+  }, [index, router]);
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
     startX.current = e.clientX;
