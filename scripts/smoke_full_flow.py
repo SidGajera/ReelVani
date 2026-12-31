@@ -372,48 +372,75 @@ def run_full_flow(args: argparse.Namespace) -> int:
         if stop_after == 7:
             return 0
 
-        # Step 8: Support ticket, admin reply, confirm internal note hidden from customer (Prompt 17)
+        # Step 8: Support ticket, admin reply, confirm internal note hidden from customer
         st, tkt, rid = _req(
             "POST",
-            f"{base}/tickets",
+            f"{base}/v1/tickets",
             headers=biz_headers,
-            body={"subject": "Smoke test question", "message": "Checking ticket flow.", "request_id": rid},
+            body={
+                "section_code": "export",
+                "subject": "Smoke test question",
+                "message": "Checking ticket flow.",
+                "business_id": biz2["id"],
+                "context": {"app_version": "1.0.0", "device": "smoke-full-flow", "last_job_id": job1_id},
+            },
         )
-        _assert_status("Step 8 (POST /tickets)", st, (200, 201), tkt, rid)
-        admin_tok = os.environ.get("SMOKE_ADMIN_TOKEN", "")
+        _assert_status("Step 8 (POST /v1/tickets)", st, (200, 201), tkt, rid)
+        admin_sess = os.environ.get("SMOKE_ADMIN_SESSION_COOKIE", "")
         admin_csrf = os.environ.get("SMOKE_ADMIN_CSRF", "")
-        if not admin_tok:
-            raise SmokeFailure("Step 8", "SMOKE_ADMIN_TOKEN env var required for admin reply check", rid)
-        admin_headers = {"Authorization": f"Bearer {admin_tok}", "X-CSRF-Token": admin_csrf}
+        if not admin_sess or not admin_csrf:
+            raise SmokeFailure(
+                "Step 8",
+                "SMOKE_ADMIN_SESSION_COOKIE and SMOKE_ADMIN_CSRF env vars required for /admin-api reply check",
+                rid,
+            )
+        admin_headers = {
+            "Cookie": f"rv_admin_session={admin_sess}; rv_admin_csrf={admin_csrf}",
+            "X-CSRF-Token": admin_csrf,
+        }
         st, rep_int, rid = _req(
             "POST",
-            f"{base}/admin/tickets/{tkt['id']}/replies",
+            f"{base}/admin-api/tickets/{tkt['id']}/replies",
             headers=admin_headers,
-            body={"body": "INTERNAL_SECRET_NOTE", "internal": True},
+            body={"body": "INTERNAL_SECRET_NOTE", "is_internal": True},
         )
         _assert_status("Step 8 (admin internal note)", st, (200, 201), rep_int, rid)
-        st, tkt_view, rid = _req("GET", f"{base}/tickets/{tkt['id']}", headers=biz_headers)
-        _assert_status("Step 8 (customer GET /tickets/{id})", st, (200,), tkt_view, rid)
+        st, rep_pub, rid = _req(
+            "POST",
+            f"{base}/admin-api/tickets/{tkt['id']}/replies",
+            headers=admin_headers,
+            body={"body": "Public smoke reply.", "is_internal": False},
+        )
+        _assert_status("Step 8 (admin public reply)", st, (200, 201), rep_pub, rid)
+        st, tkt_view, rid = _req("GET", f"{base}/v1/tickets/{tkt['id']}", headers=biz_headers)
+        _assert_status("Step 8 (customer GET /v1/tickets/{id})", st, (200,), tkt_view, rid)
         if "INTERNAL_SECRET_NOTE" in json.dumps(tkt_view):
             raise SmokeFailure("Step 8", "Internal admin note leaked to customer response!", rid)
+        if tkt_view.get("status") != "waiting_on_user":
+            raise SmokeFailure("Step 8", f"Expected status waiting_on_user, got {tkt_view.get('status')}", rid)
         print(f"Step 8 OK request_id={rid} ticket_id={tkt['id']} internal_note_hidden=True")
         if stop_after == 8:
             return 0
 
-        # Step 9: Delete account and confirm files/rows removed after grace period (Prompt 16/18)
-        grace_s = int(os.environ.get("SMOKE_DELETE_GRACE_SECONDS", "2"))
-        st, del_resp, rid = _req(
-            "POST",
-            f"{base}/me/delete-account",
-            headers=auth_headers,
-            body={"confirm": True, "grace_seconds": grace_s},
+        # Step 9: Delete account (OTP re-confirm) and confirm session/account removed
+        del_offset = otp_log.stat().st_size if (otp_log and otp_log.exists()) else 0
+        time.sleep(1.0)
+        st, _, rid = _req("POST", f"{base}/v1/auth/otp/request", body={"phone_e164": phone})
+        _assert_status("Step 9 (re-confirm otp/request)", st, (202,), {}, rid)
+        del_code = os.environ.get("SMOKE_DELETE_OTP_CODE") or (
+            _read_otp_from_log(otp_log, del_offset) if otp_log else input("Enter 6-digit delete OTP: ").strip()
         )
-        _assert_status("Step 9 (POST /me/delete-account)", st, (200, 202), del_resp, rid)
-        time.sleep(grace_s + 1)
-        st, me_after, rid = _req("GET", f"{base}/me", headers=auth_headers)
+        st, del_resp, rid = _req(
+            "DELETE",
+            f"{base}/v1/me",
+            headers=auth_headers,
+            body={"otp_code": del_code},
+        )
+        _assert_status("Step 9 (DELETE /v1/me)", st, (200, 202), del_resp, rid)
+        st, me_after, rid = _req("GET", f"{base}/v1/me", headers=auth_headers)
         if st not in (401, 404):
-            raise SmokeFailure("Step 9", f"Account still reachable after grace period: HTTP {st} {me_after}", rid)
-        print(f"Step 9 OK request_id={rid} account_deleted_status={st}")
+            raise SmokeFailure("Step 9", f"Account still reachable after DELETE /v1/me: HTTP {st} {me_after}", rid)
+        print(f"Step 9 OK request_id={rid} deletion_scheduled_for={del_resp.get('deletion_scheduled_for')} me_status={st}")
     return 0
 
 

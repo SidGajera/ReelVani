@@ -42,6 +42,7 @@ from worker.tasks import (
     analyze,
     background,
     billing_webhook,
+    business_export,
     send_sms,
     thumbnail,
     transcribe,
@@ -192,6 +193,17 @@ async def run_media_job(ctx: dict[str, Any], payload: dict[str, Any]) -> dict[st
             params=zip_params,
         )
         outcome = await background.handle_export_zip_build(zip_env, storage=storage)
+    elif topic == "business.export":
+        storage = ctx.get("storage") or build_storage_from_env()
+        pool = await _ensure_pg_pool(ctx)
+        async with pool.acquire() as conn, conn.transaction():
+            if business_id:
+                await set_tenant_scope(conn, business_id)
+            outcome = await business_export.handle_business_export(
+                envelope,
+                conn=conn,
+                storage=storage,
+            )
     elif topic == "asset.verify_and_process":
         asset_id = str(inner.get("asset_id") or "")
         storage_key = str(inner.get("storage_key") or "")

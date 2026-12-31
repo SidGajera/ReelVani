@@ -8,7 +8,7 @@ import re
 import uuid
 
 _ALLOWED = re.compile(r"^[a-z0-9_./-]{1,255}$")
-_ALLOWED_EXT = {"mp4", "mov", "webm", "jpg", "jpeg", "png", "webp", "avif", "srt", "mp3", "wav", "json"}
+_ALLOWED_EXT = {"mp4", "mov", "webm", "jpg", "jpeg", "png", "webp", "avif", "srt", "mp3", "wav", "json", "zip"}
 
 
 class InvalidStorageKey(ValueError):

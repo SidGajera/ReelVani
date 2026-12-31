@@ -25,6 +25,7 @@ TOPIC_TO_QUEUE: dict[str, str] = {
     "receipt.send": QUEUE_MEDIA,
     "storage.cleanup": QUEUE_MEDIA,
     "export.zip_build": QUEUE_MEDIA,
+    "business.export": QUEUE_MEDIA,
     "billing.webhook.process": QUEUE_MEDIA,
     "account.purge": QUEUE_MEDIA,
     "queue.media.job": QUEUE_MEDIA,

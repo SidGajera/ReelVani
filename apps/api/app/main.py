@@ -12,8 +12,10 @@ from app.core.errors import ApiErrorResponse, ErrorCode, FieldError, install_err
 from app.core.logging import configure_logging
 from app.core.middleware import BrotliOrGZipMiddleware, RequestContextAndTimingMiddleware
 from app.core.redis import close_redis
+from app.core.sentry_init import init_sentry
 from app.db.session import dispose_engines
 from app.routers import admin_ai as admin_ai_router
+from app.routers import admin_api as admin_api_router
 from app.routers import assets as assets_router
 from app.routers import audio as audio_router
 from app.routers import auth as auth_router
@@ -21,14 +23,18 @@ from app.routers import billing as billing_router
 from app.routers import health as root_health
 from app.routers import jobs as jobs_router
 from app.routers import local_storage as local_storage_router
+from app.routers import marketing as marketing_router
+from app.routers import metrics as metrics_router
 from app.routers import mobile as mobile_router
 from app.routers import onboarding as onboarding_router
 from app.routers import policy as policy_router
 from app.routers import projects as projects_router
 from app.routers import render as render_router
+from app.routers import tickets as tickets_router
 
 settings = get_settings()
 configure_logging(settings.log_level)
+init_sentry(settings.sentry_dsn, settings.app_env)
 
 
 @asynccontextmanager
@@ -81,12 +87,16 @@ for _r in (
     render_router.router,
     billing_router.router,
     mobile_router.router,
+    tickets_router.router,
+    marketing_router.router,
 ):
     v1_router.include_router(_r)
 
 app.include_router(root_health.router)
+app.include_router(metrics_router.router)
 app.include_router(health_v1.router, prefix="/api/v1")
 app.include_router(v1_router)
+app.include_router(admin_api_router.router)
 
 # Root mounts retained for backward compatibility with existing web/smoke callers.
 app.include_router(auth_router.router, include_in_schema=False)
@@ -101,6 +111,8 @@ app.include_router(audio_router.router, include_in_schema=False)
 app.include_router(render_router.router, include_in_schema=False)
 app.include_router(billing_router.router, include_in_schema=False)
 app.include_router(mobile_router.router, include_in_schema=False)
+app.include_router(tickets_router.router, include_in_schema=False)
+app.include_router(marketing_router.router, include_in_schema=False)
 app.include_router(local_storage_router.router)
 
 

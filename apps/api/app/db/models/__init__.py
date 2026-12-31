@@ -1,4 +1,14 @@
 """Phase 1 SQLAlchemy 2 models package (22 tables, PostgreSQL 16+ portable)."""
+from app.db.models.admin_support import (
+    AdminAuditLog,
+    AdminSession,
+    CannedReply,
+    FeatureFlag,
+    PolicyRule,
+    Ticket,
+    TicketMessage,
+    TicketSection,
+)
 from app.db.models.base import Base
 from app.db.models.billing_ai_audit import (
     AiProviderSetting,
@@ -13,6 +23,7 @@ from app.db.models.billing_ai_audit import (
 )
 from app.db.models.business import BrandMemory, Business, BusinessMember
 from app.db.models.jobs import OutboxEvent, PolicyCheck, RenderJob, RenderOutput
+from app.db.models.marketing import MarketingEvent, WaitlistEntry
 from app.db.models.media import Asset, MusicTrack, Project, ProjectAsset
 from app.db.models.user import (
     AdminUser,
@@ -53,9 +64,21 @@ NON_TENANT_TABLES: tuple[str, ...] = (
     "billing_webhook_events",
     "device_push_tokens",
     "idempotency_keys",
+    "admin_sessions",
+    "admin_audit_log",
+    "feature_flags",
+    "ticket_sections",
+    "tickets",
+    "ticket_messages",
+    "canned_replies",
+    "policy_rules",
+    "waitlist_entries",
+    "marketing_events",
 )
 
 __all__ = [
+    "AdminAuditLog",
+    "AdminSession",
     "AdminUser",
     "AiProviderSetting",
     "AiRoute",
@@ -67,14 +90,18 @@ __all__ = [
     "BrandMemory",
     "Business",
     "BusinessMember",
+    "CannedReply",
     "DevicePushToken",
+    "FeatureFlag",
     "IdempotencyKey",
+    "MarketingEvent",
     "MusicTrack",
     "NON_TENANT_TABLES",
     "OtpCode",
     "OutboxEvent",
     "Plan",
     "PolicyCheck",
+    "PolicyRule",
     "Project",
     "ProjectAsset",
     "PromptTemplate",
@@ -83,6 +110,10 @@ __all__ = [
     "RenderOutput",
     "Subscription",
     "TENANT_RLS_TABLES",
+    "Ticket",
+    "TicketMessage",
+    "TicketSection",
     "UsageEvent",
     "User",
+    "WaitlistEntry",
 ]

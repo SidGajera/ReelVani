@@ -21,6 +21,7 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     language: Mapped[str] = mapped_column(String(2), default="gu", server_default="gu", nullable=False)
     status: Mapped[str] = mapped_column(String(16), default="active", server_default="active", nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
+    last_active_at: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
     deletion_requested_at: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
     deletion_scheduled_for: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
     __table_args__ = (
@@ -47,8 +48,21 @@ class AdminUser(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     role: Mapped[str] = mapped_column(String(24), default="support", server_default="support", nullable=False)
     mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    totp_secret: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    failed_login_attempts: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0", nullable=False)
+    locked_until: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
+    support_business_id: Mapped[uuid.UUID | None] = mapped_column(UUID_TYPE, nullable=True)
+    support_access_expires_at: Mapped[datetime | None] = mapped_column(TS_TYPE, nullable=True)
     __table_args__ = (
-        CheckConstraint("role IN ('owner', 'support')", name="ck_admin_users_role"),
+        CheckConstraint("role IN ('owner', 'super_admin', 'support', 'engineer')", name="ck_admin_users_role"),
+        Index(
+            "uq_admin_users_email_lower",
+            func.lower(email),
+            unique=True,
+            postgresql_where=email.is_not(None),
+        ),
     )
 
 

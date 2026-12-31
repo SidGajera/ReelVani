@@ -15,6 +15,7 @@ from app.core.config import get_settings
 from app.core.errors import ErrorCode
 from app.core.http_cache import is_version_below
 from app.core.logging import reset_request_id, set_request_id
+from app.core.metrics import registry
 
 _VERSION_EXEMPT_PATHS = ("/health", "/ready", "/v1/app/config", "/app/config", "/api/v1/health", "/webhooks/")
 
@@ -144,6 +145,7 @@ class RequestContextAndTimingMiddleware(BaseHTTPMiddleware):
                 )
             response = await call_next(request)
             duration_ms = round((time.perf_counter() - start) * 1000, 2)
+            registry.record_http_request(request.method, request.url.path, response.status_code, duration_ms / 1000.0)
             is_slow = duration_ms > threshold_ms
             response.headers["X-Request-ID"] = rid
             response.headers["X-Content-Type-Options"] = "nosniff"

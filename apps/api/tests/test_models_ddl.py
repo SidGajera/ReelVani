@@ -32,6 +32,16 @@ EXPECTED_TABLES = {
     "billing_webhook_events",
     "device_push_tokens",
     "idempotency_keys",
+    "admin_sessions",
+    "admin_audit_log",
+    "feature_flags",
+    "ticket_sections",
+    "tickets",
+    "ticket_messages",
+    "canned_replies",
+    "policy_rules",
+    "waitlist_entries",
+    "marketing_events",
 }
 
 

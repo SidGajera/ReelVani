@@ -1,15 +1,21 @@
 """Step 4 onboarding endpoints: profile, businesses, logo contract, and brand memory."""
 from __future__ import annotations
 
+import time
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.storage_key import build_asset_key
+from app.core.storage_key import build_asset_key, validate_storage_key
+from app.core.urls import share_link_url
 from app.db.compat import new_uuid7
+from app.db.models.billing_ai_audit import AuditLog
 from app.db.models.business import Business
+from app.db.models.jobs import OutboxEvent
 from app.db.models.media import Asset
 from app.db.models.user import User
 from app.db.session import get_async_db
@@ -39,7 +45,7 @@ from app.services.onboarding import (
     update_profile,
     upsert_brand_memory,
 )
-from app.services.storage import StorageClient, enforce_disk_guard
+from app.services.storage import StorageClient, enforce_disk_guard, sign_local_token
 
 router = APIRouter(tags=["onboarding"])
 
@@ -273,4 +279,79 @@ async def put_brand_memory(
             )
             for r in rows
         ],
+    )
+
+
+class BusinessExportResponse(BaseModel):
+    export_id: uuid.UUID
+    business_id: uuid.UUID
+    state: str
+    storage_key: str
+    download_url: str
+    expires_in_seconds: int
+    reassurance: str = "Nothing posts without your approval. Easy undo anytime."
+
+
+@router.post(
+    "/businesses/{business_id}/export",
+    response_model=BusinessExportResponse,
+    status_code=202,
+    summary="Queue a full portable ZIP export for one business (7-day signed download URL)",
+)
+async def post_business_export(
+    business_id: uuid.UUID,
+    request: Request,
+    user: User = Depends(get_current_user),  # noqa: B008
+    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+) -> BusinessExportResponse:
+    business, _role = await get_owned_business(db, user_id=user.id, business_id=business_id)
+    s = get_settings()
+    export_id = new_uuid7()
+    storage_key = validate_storage_key(f"{business.id}/exports/{export_id}.zip")
+    ttl_7d = 604_800
+    tok = sign_local_token(
+        action="share_redirect",
+        key=storage_key,
+        expires_at=int(time.time()) + ttl_7d,
+        secret=s.jwt_secret or "local-storage-dev-key",
+    )
+    ts = datetime.now(UTC)
+    rid = getattr(request.state, "request_id", "-")
+    db.add(
+        OutboxEvent(
+            id=new_uuid7(),
+            business_id=business.id,
+            topic="business.export",
+            payload_json={
+                "business_id": str(business.id),
+                "export_id": str(export_id),
+                "storage_key": storage_key,
+                "requested_by_user_id": str(user.id),
+                "request_id": rid,
+            },
+            status="pending",
+            created_at=ts,
+            updated_at=ts,
+        )
+    )
+    db.add(
+        AuditLog(
+            id=new_uuid7(),
+            user_id=user.id,
+            business_id=business.id,
+            action="business.export_requested",
+            ip=request.client.host if request.client else None,
+            ua=request.headers.get("user-agent"),
+            created_at=ts,
+            updated_at=ts,
+        )
+    )
+    await db.commit()
+    return BusinessExportResponse(
+        export_id=export_id,
+        business_id=business.id,
+        state="queued",
+        storage_key=storage_key,
+        download_url=share_link_url(tok),
+        expires_in_seconds=ttl_7d,
     )
