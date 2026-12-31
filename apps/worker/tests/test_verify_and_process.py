@@ -9,11 +9,13 @@ import pytest
 
 from worker.tasks.verify_and_process import (
     IMMUTABLE_CACHE_CONTROL,
+    TransientVerificationError,
     build_ffprobe_args,
     build_image_variant_specs,
     build_proxy_transcode_args,
     build_thumbnail_args,
     build_waveform_args,
+    handle_verify_asset_upload,
     verify_asset_file,
     verify_uploaded_bytes,
 )
@@ -119,3 +121,78 @@ async def test_verify_asset_file_checks_size_magic_and_ffprobe(tmp_path: Path) -
         declared_bytes=valid.stat().st_size + 10,
     )
     assert r_mismatch.status == "rejected" and r_mismatch.reason == "size_mismatch"
+
+
+@pytest.mark.asyncio
+async def test_transient_storage_and_ffprobe_errors_retry_instead_of_rejecting(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from arq import Retry
+
+    from worker import arq_app
+
+    class _FlakyStorage:
+        async def download_to_path(self, storage_key: str, dest: Path) -> None:
+            _ = (storage_key, dest)
+            raise ConnectionError("temporary object storage timeout")
+
+    # 1. Transient storage error -> retryable=True, NOT rejected.
+    res_storage = await handle_verify_asset_upload(
+        asset_id="a-retry-1",
+        storage_key="biz/a-retry-1/original",
+        kind="source_video",
+        declared_mime="video/mp4",
+        declared_bytes=1024,
+        storage=_FlakyStorage(),
+        scratch_root=tmp_path / "scratch",
+    )
+    assert res_storage.status == "retry"
+    assert res_storage.retryable is True
+    assert res_storage.reason == "storage_transient_error"
+
+    # 2. Transient ffprobe error -> retryable=True, NOT rejected.
+    sample = tmp_path / "sample.mp4"
+    sample.write_bytes(b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00" + b"\x00" * 128)
+
+    async def _timeout_probe(_path: Path, timeout_seconds: float = 20.0) -> dict[str, object]:
+        _ = timeout_seconds
+        raise TransientVerificationError("ffprobe_timeout")
+
+    monkeypatch.setattr("worker.tasks.verify_and_process._run_ffprobe", _timeout_probe)
+    res_probe = await verify_asset_file(sample, kind="source_video", declared_mime="video/mp4")
+    assert res_probe.status == "retry"
+    assert res_probe.retryable is True
+    assert res_probe.reason == "ffprobe_timeout"
+
+    # 3. arq run_media_job raises arq.Retry when attempts remain, and fails without rejecting at cap.
+    async def _fake_pool(_ctx: dict[str, object]) -> object:
+        return object()
+
+    monkeypatch.setattr(arq_app, "_ensure_pg_pool", _fake_pool)
+    payload = {
+        "business_id": "biz-1",
+        "topic": "asset.verify_and_process",
+        "job_id": "ev-1",
+        "payload": {
+            "asset_id": "a-retry-1",
+            "storage_key": "biz/a-retry-1/original",
+            "kind": "source_video",
+            "declared_mime": "video/mp4",
+            "declared_bytes": 1024,
+        },
+    }
+    with pytest.raises(Retry):
+        await arq_app.run_media_job({"storage": _FlakyStorage(), "job_try": 1}, payload)
+
+    final = await arq_app.run_media_job({"storage": _FlakyStorage(), "job_try": 3}, payload)
+    assert final["status"] == "failed"
+    assert final["error_code"] == "storage_transient_error"
+    assert final["attempts"] == 3
+
+    # 4. Permanent bad file (renamed .exe) MUST still be rejected immediately (retryable=False).
+    exe_file = tmp_path / "exe.mp4"
+    exe_file.write_bytes(b"MZ\x90\x00" + b"\x00" * 128)
+    r_bad = await verify_asset_file(exe_file, kind="source_video", declared_mime="video/mp4")
+    assert r_bad.status == "rejected"
+    assert r_bad.retryable is False

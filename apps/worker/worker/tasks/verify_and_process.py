@@ -178,13 +178,18 @@ def build_waveform_args(input_path: str, output_path: str) -> list[str]:
 
 @dataclass(frozen=True)
 class AssetInspectionResult:
-    status: str  # "ready" or "rejected"
+    status: str  # "ready", "rejected", or "retry" (transient error, do not reject)
     reason: str | None = None
+    retryable: bool = False
     actual_bytes: int = 0
     width: int | None = None
     height: int | None = None
     duration_ms: int | None = None
     sha256: str | None = None
+
+
+class TransientVerificationError(RuntimeError):
+    """Temporary ffprobe/storage error that should retry rather than reject the asset."""
 
 
 class AssetStorage(Protocol):
@@ -202,20 +207,23 @@ def _compute_sha256(path: Path) -> str:
 async def _run_ffprobe(path: Path, timeout_seconds: float = 20.0) -> dict[str, object]:
     ffprobe_bin = shutil.which("ffprobe")
     if ffprobe_bin is None:
-        raise RuntimeError("ffprobe_missing")
+        raise TransientVerificationError("ffprobe_missing")
     args = build_ffprobe_args(str(path))
     args[0] = ffprobe_bin
-    proc = await asyncio.create_subprocess_exec(
-        *args,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *args,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+    except OSError as exc:
+        raise TransientVerificationError("ffprobe_transient_error") from exc
     try:
         stdout_b, _stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout_seconds)
     except TimeoutError:
         proc.kill()
         await proc.wait()
-        raise RuntimeError("ffprobe_timeout") from None
+        raise TransientVerificationError("ffprobe_timeout") from None
     if proc.returncode != 0:
         raise RuntimeError("ffprobe_failed")
     data = json.loads(stdout_b.decode("utf-8", errors="ignore"))
@@ -267,10 +275,18 @@ async def verify_asset_file(
     if kind in ("source_video", "audio"):
         try:
             probe = await _run_ffprobe(path)
+        except TransientVerificationError as exc:
+            return AssetInspectionResult(
+                status="retry",
+                reason=str(exc) or "ffprobe_transient_error",
+                retryable=True,
+                actual_bytes=actual_bytes,
+            )
         except Exception as exc:  # noqa: BLE001
             return AssetInspectionResult(
                 status="rejected",
                 reason=str(exc) or "ffprobe_failed",
+                retryable=False,
                 actual_bytes=actual_bytes,
             )
 
@@ -363,6 +379,14 @@ async def handle_verify_asset_upload(
     dest = scratch_dir / f"upload{Path(storage_key).suffix or '.bin'}"
     try:
         await storage.download_to_path(storage_key, dest)
+    except Exception:  # noqa: BLE001
+        shutil.rmtree(scratch_dir, ignore_errors=True)
+        return AssetInspectionResult(
+            status="retry",
+            reason="storage_transient_error",
+            retryable=True,
+        )
+    try:
         return await verify_asset_file(
             dest,
             kind=kind,
@@ -370,7 +394,11 @@ async def handle_verify_asset_upload(
             declared_bytes=declared_bytes,
         )
     except Exception:  # noqa: BLE001
-        return AssetInspectionResult(status="rejected", reason="download_or_inspect_failed")
+        return AssetInspectionResult(
+            status="retry",
+            reason="inspect_transient_error",
+            retryable=True,
+        )
     finally:
         shutil.rmtree(scratch_dir, ignore_errors=True)
 

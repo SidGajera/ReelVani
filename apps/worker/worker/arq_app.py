@@ -11,6 +11,7 @@ import os
 from typing import Any
 
 import asyncpg
+from arq import Retry
 from arq.connections import RedisSettings
 from redis.asyncio import Redis
 
@@ -185,6 +186,32 @@ async def run_media_job(ctx: dict[str, Any], payload: dict[str, Any]) -> dict[st
             declared_bytes=declared_bytes,
             storage=storage,
         )
+        if inspection.retryable:
+            job_try = int(ctx.get("job_try", 1))
+            max_tries = MediaWorkerSettings.max_tries
+            if job_try < max_tries:
+                log.warning(
+                    "asset verification transient error; scheduling retry asset_id=%s try=%d/%d reason=%s",
+                    asset_id,
+                    job_try,
+                    max_tries,
+                    inspection.reason,
+                )
+                raise Retry(defer=min(30, 2**job_try))
+            log.error(
+                "asset verification exhausted retries asset_id=%s reason=%s",
+                asset_id,
+                inspection.reason,
+            )
+            return {
+                "queue": QUEUE_MEDIA,
+                "topic": topic,
+                "job_id": job_id,
+                "asset_id": asset_id,
+                "status": JobState.FAILED.value,
+                "error_code": inspection.reason,
+                "attempts": job_try,
+            }
         async with pool.acquire() as conn, conn.transaction():
             await set_tenant_scope(conn, business_id)
             await update_asset_verification(
