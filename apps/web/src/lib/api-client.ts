@@ -51,6 +51,11 @@ export type RetryFailedResponse = components["schemas"]["RetryFailedResponse"];
 export type DownloadAllResponse = components["schemas"]["DownloadAllResponse"];
 export type ShareLinkResponse = components["schemas"]["ShareLinkResponse"];
 export type UsageResponse = components["schemas"]["UsageResponse"];
+export type PlansListResponse = components["schemas"]["PlansListResponse"];
+export type PlanItemResponse = components["schemas"]["PlanItemResponse"];
+export type WaitlistJoinBody = components["schemas"]["WaitlistJoinBody"];
+export type WaitlistJoinResponse = components["schemas"]["WaitlistJoinResponse"];
+export type MarketingEventBody = components["schemas"]["MarketingEventBody"];
 
 export class ApiError extends Error {
   constructor(public user: UserError, public status?: number) {
@@ -595,5 +600,51 @@ export async function streamJobEvents(
         // Ignore keepalive or malformed frame.
       }
     }
+  }
+}
+
+export async function fetchPublicPlansServer(): Promise<PlansListResponse | null> {
+  const { env } = await import("./env");
+  const base = (env.API_INTERNAL_URL || env.NEXT_PUBLIC_API_URL).replace(/\/$/, "");
+  try {
+    const res = await fetch(`${base}/v1/plans`, {
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as PlansListResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function submitWaitlist(body: WaitlistJoinBody): Promise<WaitlistJoinResponse> {
+  const res = await fetch(apiUrl("/v1/waitlist"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let payload: Problem | null = null;
+    try {
+      payload = (await res.json()) as Problem;
+    } catch {
+      payload = null;
+    }
+    throw new ApiError(mapError(payload), res.status);
+  }
+  return (await res.json()) as WaitlistJoinResponse;
+}
+
+export async function sendMarketingEvent(body: MarketingEventBody): Promise<void> {
+  try {
+    await fetch(apiUrl("/v1/analytics/event"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      keepalive: true,
+    });
+  } catch {
+    // Non-blocking cookie-free telemetry.
   }
 }

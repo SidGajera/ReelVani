@@ -5,8 +5,9 @@ import {
   Nunito,
   Plus_Jakarta_Sans,
 } from "next/font/google";
-import { getMessages } from "@/i18n";
-import { ToastProvider } from "@/components/ui/toast";
+import { MarketingConsentAndTelemetry } from "@/components/marketing/consent-banner";
+import { getMarketingMessages } from "@/i18n/marketing";
+import { env } from "@/lib/env";
 import "./globals.css";
 
 const nunito = Nunito({
@@ -37,15 +38,16 @@ const notoSansDevanagari = Noto_Sans_Devanagari({
   display: "swap",
 });
 
-const t = getMessages("en");
+const t = getMarketingMessages("en");
 
 export const metadata: Metadata = {
+  metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
   title: {
-    default: t.meta.title,
-    template: `%s | ${t.meta.appName}`,
+    default: t.meta.homeTitle,
+    template: "%s",
   },
-  description: t.meta.description,
-  applicationName: t.meta.appName,
+  description: t.meta.homeDescription,
+  applicationName: t.brand.name,
   manifest: "/manifest.webmanifest",
   icons: {
     icon: "/brand/icon.svg",
@@ -69,7 +71,8 @@ export default function RootLayout({
       className={`${nunito.variable} ${plusJakartaSans.variable} ${notoSansGujarati.variable} ${notoSansDevanagari.variable}`}
     >
       <body className="min-h-dvh bg-bg font-body text-ink antialiased">
-        <ToastProvider>{children}</ToastProvider>
+        {children}
+        <MarketingConsentAndTelemetry />
       </body>
     </html>
   );

@@ -32,8 +32,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run dev -- --port ${PORT} --hostname 127.0.0.1`,
-    url: `${BASE_URL}/start/business`,
+    command: `npm run start -- --port ${PORT} --hostname 127.0.0.1`,
+    url: `${BASE_URL}/`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {

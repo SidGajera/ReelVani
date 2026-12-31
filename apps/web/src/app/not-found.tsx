@@ -1,30 +1,29 @@
 import Link from "next/link";
-import { getMessages } from "@/i18n";
+import { MarketingFooter, MarketingHeader } from "@/components/marketing/site-shell";
+import { getMarketingMessages } from "@/i18n/marketing";
 import { routes } from "@/lib/routes";
-import { Container } from "@/components/ui";
 
 export default function NotFound() {
-  const t = getMessages("en");
-
+  const t = getMarketingMessages("en");
   return (
-    <main className="flex min-h-dvh items-center bg-bg py-10">
-      <Container size="narrow">
-        <section className="card-surface p-6 sm:p-8 text-center">
-          <p className="text-sm font-semibold text-accent">404</p>
-          <h1 className="mt-2 font-heading text-2xl font-bold text-ink">
-            {t.states.notFoundTitle}
-          </h1>
-          <p className="mt-2 text-base text-ink-2">{t.states.notFoundBody}</p>
-          <div className="mt-6 flex justify-center">
-            <Link
-              href={routes.home}
-              className="inline-flex min-h-[48px] items-center justify-center rounded-2xl bg-brand px-6 py-3 font-heading text-base font-bold text-ink shadow-[0_6px_18px_rgba(249,115,22,0.22)] hover:bg-brand-hover"
-            >
-              {t.common.goHome}
-            </Link>
-          </div>
-        </section>
-      </Container>
-    </main>
+    <div className="min-h-dvh bg-bg text-ink">
+      <MarketingHeader />
+      <main id="main-content" className="mx-auto max-w-xl px-4 py-20 text-center sm:px-6">
+        <p className="font-heading text-sm font-extrabold uppercase tracking-wide text-accent">
+          404
+        </p>
+        <h1 className="mt-2 font-heading text-4xl font-extrabold text-ink">{t.notFound.title}</h1>
+        <p className="mt-3 text-base text-ink-2">{t.notFound.body}</p>
+        <div className="mt-8">
+          <Link
+            href={routes.home}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-brand px-6 text-sm font-bold text-surface hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            {t.notFound.backHome}
+          </Link>
+        </div>
+      </main>
+      <MarketingFooter />
+    </div>
   );
 }

@@ -7,8 +7,10 @@ afterEach(() => {
 });
 
 describe("routes, urls, and api-client stub", () => {
-  it("exposes expected onboarding route", () => {
-    expect(routes.onboarding.business).toBe("/start/business");
+  it("exposes expected marketing routes", () => {
+    expect(routes.pricing).toBe("/pricing");
+    expect(routes.deleteAccount).toBe("/delete-account");
+    expect(routes.waitlistThanks).toBe("/waitlist-thanks");
   });
 
   it("validates storage keys inside mediaUrl", async () => {

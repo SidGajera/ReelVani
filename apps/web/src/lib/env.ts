@@ -12,6 +12,8 @@ const clientSchema = z.object({
   NEXT_PUBLIC_MEDIA_BASE_URL: z.string().url().refine(httpsInProd, "must be https and not localhost in production"),
   NEXT_PUBLIC_SENTRY_DSN: z.string().optional(),
   NEXT_PUBLIC_POSTHOG_KEY: z.string().optional(),
+  NEXT_PUBLIC_META_PIXEL_ID: z.string().optional(),
+  NEXT_PUBLIC_PLAY_STORE_URL: z.string().url().optional().or(z.literal("")),
 });
 
 const serverSchema = clientSchema.extend({
@@ -25,6 +27,8 @@ const rawClientEnv = {
   NEXT_PUBLIC_MEDIA_BASE_URL: process.env.NEXT_PUBLIC_MEDIA_BASE_URL,
   NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
   NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
+  NEXT_PUBLIC_META_PIXEL_ID: process.env.NEXT_PUBLIC_META_PIXEL_ID,
+  NEXT_PUBLIC_PLAY_STORE_URL: process.env.NEXT_PUBLIC_PLAY_STORE_URL,
 };
 
 const parsed = isServer

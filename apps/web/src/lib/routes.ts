@@ -1,21 +1,17 @@
-// Typed page routes. Components never write path strings by hand.
+// Typed page routes for the public marketing site. Components never write path strings by hand.
 export const routes = {
   home: "/",
-  intro: "/intro",
-  pricing: "/#pricing",
-  signIn: "/sign-in",
-  verify: "/sign-in/verify",
-  businesses: "/businesses",
-  onboarding: { business: "/start/business", logo: "/start/logo" },
-  studio: "/studio",
-  upload: "/studio/new",
-  editor: (projectId: string) => `/studio/${projectId}/edit`,
-  generate: (projectId: string) => `/studio/${projectId}/generate`,
-  progress: (jobId: string) => `/studio/jobs/${jobId}`,
-  ready: (jobId: string) => `/studio/jobs/${jobId}/ready`,
-  gallery: "/studio/clips",
-  brand: "/studio/brand",
+  pricing: "/pricing",
+  howItWorks: "/how-it-works",
   privacy: "/privacy",
   terms: "/terms",
-  refunds: "/refunds",
+  refundPolicy: "/refund-policy",
+  contact: "/contact",
+  deleteAccount: "/delete-account",
+  waitlistThanks: "/waitlist-thanks",
+  // Legacy aliases kept for compatibility with shared components/tests
+  refunds: "/refund-policy",
+  intro: "/how-it-works",
+  signIn: "/#waitlist",
+  onboarding: { business: "/#waitlist", logo: "/#waitlist" },
 } as const;
