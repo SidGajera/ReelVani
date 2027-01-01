@@ -277,7 +277,81 @@ async def run_media_job(ctx: dict[str, Any], payload: dict[str, Any]) -> dict[st
             "reason": inspection.reason,
         }
     elif topic == "account.purge":
-        outcome = await account_purge.handle_account_purge(envelope)
+        pool = await _ensure_pg_pool(ctx)
+        storage = ctx.get("storage") or build_storage_from_env()
+
+        async def _list_user_keys(uid: str) -> list[str]:
+            keys: list[str] = []
+            async with pool.acquire() as conn:
+                biz_rows = await conn.fetch(
+                    "SELECT id FROM businesses WHERE owner_user_id = $1::uuid",
+                    uid,
+                )
+                for br in biz_rows:
+                    bid = str(br["id"])
+                    async with conn.transaction():
+                        await set_tenant_scope(conn, bid)
+                        arows = await conn.fetch(
+                            "SELECT storage_key FROM assets WHERE business_id = $1::uuid",
+                            bid,
+                        )
+                        keys.extend(str(r["storage_key"]) for r in arows if r["storage_key"])
+            return keys
+
+        async def _delete_object(key: str) -> None:
+            await storage.delete_object(key)
+
+        async def _delete_user_rows(uid: str) -> int:
+            removed = 0
+            async with pool.acquire() as conn:
+                biz_rows = await conn.fetch(
+                    "SELECT id FROM businesses WHERE owner_user_id = $1::uuid",
+                    uid,
+                )
+                for br in biz_rows:
+                    bid = str(br["id"])
+                    async with conn.transaction():
+                        await set_tenant_scope(conn, bid)
+                        # Preserve legally required audit_log and invoices rows.
+                        for tbl in ("assets", "projects"):
+                            status = await conn.execute(
+                                f"UPDATE {tbl} SET deleted_at = COALESCE(deleted_at, now()), updated_at = now() "  # noqa: S608
+                                "WHERE business_id = $1::uuid",
+                                bid,
+                            )
+                            parts = str(status).split()
+                            if parts and parts[-1].isdigit():
+                                removed += int(parts[-1])
+                        bm_status = await conn.execute(
+                            "DELETE FROM brand_memory WHERE business_id = $1::uuid",
+                            bid,
+                        )
+                        bm_parts = str(bm_status).split()
+                        if bm_parts and bm_parts[-1].isdigit():
+                            removed += int(bm_parts[-1])
+                        await conn.execute(
+                            "UPDATE businesses SET deleted_at = COALESCE(deleted_at, now()), updated_at = now() "
+                            "WHERE id = $1::uuid",
+                            bid,
+                        )
+                async with conn.transaction():
+                    await conn.execute(
+                        "DELETE FROM device_push_tokens WHERE user_id = $1::uuid",
+                        uid,
+                    )
+                    await conn.execute(
+                        "UPDATE refresh_tokens SET revoked_at = COALESCE(revoked_at, now()), updated_at = now() "
+                        "WHERE user_id = $1::uuid",
+                        uid,
+                    )
+            return removed
+
+        outcome = await account_purge.handle_account_purge(
+            envelope,
+            list_user_keys=_list_user_keys,
+            delete_object=_delete_object,
+            delete_user_rows=_delete_user_rows,
+        )
     elif topic == "billing.webhook.process":
         pool = await _ensure_pg_pool(ctx)
         redis_client = await _ensure_redis(ctx)

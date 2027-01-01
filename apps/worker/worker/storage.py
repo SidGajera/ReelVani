@@ -37,6 +37,11 @@ class LocalRenderStorage:
         await asyncio.to_thread(shutil.copy2, src, dest)
         return dest.stat().st_size
 
+    async def delete_object(self, storage_key: str) -> None:
+        target = self._safe_path(storage_key)
+        if target.exists():
+            await asyncio.to_thread(target.unlink)
+
 
 class S3RenderStorage:
     """S3-compatible object storage adapter (Garage on VPS, Cloudflare R2 later)."""
@@ -74,6 +79,13 @@ class S3RenderStorage:
             ExtraArgs={"ContentType": content_type},
         )
         return src.stat().st_size
+
+    async def delete_object(self, storage_key: str) -> None:
+        await asyncio.to_thread(
+            self._client.delete_object,
+            Bucket=self.bucket,
+            Key=storage_key,
+        )
 
 
 def build_storage_from_env() -> LocalRenderStorage | S3RenderStorage:
