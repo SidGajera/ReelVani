@@ -158,6 +158,20 @@ Before maintenance, reboots, or resizes:
    ```
 3. Move older encrypted backups in `/var/backups/reelvani/daily/` ONLY after confirming they exist in offsite storage.
 4. Check PostgreSQL bloat/wal size (`/var/lib/postgresql/16/main`) and Garage orphaned objects (`python3 scripts/verify_media.py`).
+
+---
+
+## 9. Disaster Recovery Targets (RPO and RTO)
+
+| Phase | RPO (max data loss) | RTO (max recovery time) | Mechanism |
+|---|---|---|---|
+| **Pilot (single VPS)** | **24 hours** | **4 hours** | Nightly encrypted `pg_dump` + offsite R2/B2 media sync (`docs/BACKUP_LOG.md`) |
+| **Paid launch / public** | **15 minutes** | **4 hours** | Enable continuous WAL archiving (`scripts/wal_archive.sh`) before paid billing |
+
+Stopwatch restore drill protocol (record results in `docs/BACKUP_LOG.md`):
+1. Start timer when `db_restore.sh` begins against an empty PostgreSQL 16+ database.
+2. Record elapsed minutes for: download/decrypt, `pg_restore`, `verify_db_restore.py` row-count + FK checks, media sync spot-check, and `/ready` returning `200`.
+3. Target: total elapsed time strictly under **4 hours** (RTO). If exceeded, split media/DB steps and document the bottleneck in `docs/BACKUP_LOG.md`.
 5. Confirm disk is back below `70%` (`df -h /`).
 
 ---
