@@ -22,7 +22,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Cookie, Depends, Header, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.providers import build_default_llm_adapters, mask_api_key
@@ -43,7 +43,7 @@ from app.db.models.billing_ai_audit import AiProviderSetting, AiRoute, AiUsage, 
 from app.db.models.business import Business
 from app.db.models.jobs import RenderJob
 from app.db.models.marketing import WaitlistEntry
-from app.db.models.user import AdminUser, User
+from app.db.models.user import AdminUser, DevicePushToken, RefreshToken, User
 from app.db.session import get_admin_async_db
 from app.services.admin_audit import mask_phone_e164, record_admin_audit
 
@@ -613,7 +613,15 @@ async def admin_suspend_user(
     user = (await db.scalars(select(User).where(User.id == user_id))).first()
     if user is None:
         raise AppError(404, "user_not_found", "User not found.")
+    ts = _utcnow()
     user.status = "suspended"
+    user.updated_at = ts
+    rev = await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=ts, updated_at=ts)
+    )
+    await db.execute(delete(DevicePushToken).where(DevicePushToken.user_id == user.id))
     record_admin_audit(
         db,
         admin_user_id=ctx.admin.id,
@@ -622,11 +630,16 @@ async def admin_suspend_user(
         target_type="user",
         target_id=str(user.id),
         reason=body.reason,
+        payload={"revoked_sessions": int(getattr(rev, "rowcount", 0) or 0)},
         ip=ctx.ip,
         ua=ctx.ua,
     )
     await db.commit()
-    return {"id": str(user.id), "status": user.status}
+    return {
+        "id": str(user.id),
+        "status": user.status,
+        "revoked_sessions": int(getattr(rev, "rowcount", 0) or 0),
+    }
 
 
 # --- Board 6: Subscriptions ---
