@@ -20,7 +20,7 @@ from app.ai.schemas import BusinessAiContext, ClaimCheckOutput, CleanCaptionsOut
 from app.core.config import Settings
 from app.db.models.billing_ai_audit import AiProviderSetting, AiRoute, AuditLog
 from app.db.models.user import AdminUser
-from app.db.session import get_async_db
+from app.db.session import get_admin_async_db, get_async_db
 from app.main import app
 
 
@@ -250,6 +250,7 @@ def test_admin_ai_panel_masks_keys_enforces_csrf_and_audits() -> None:
         yield db
 
     app.dependency_overrides[get_async_db] = _override_db
+    app.dependency_overrides[get_admin_async_db] = _override_db
     try:
         client = TestClient(app)
         base_headers = {"X-Admin-User-Id": str(admin.user_id)}

@@ -43,6 +43,7 @@ class Settings(BaseSettings):
 
     # Database (PostgreSQL 16+ UTF8, TIMESTAMPTZ UTC, JSONB, RLS) and pool sizing
     database_url: str = "postgresql+asyncpg://reelvani_app@localhost:5432/reelvani"
+    database_url_admin: str = ""
     migration_database_url: str = ""
     worker_database_url: str = ""
     async_database_url_override: str = Field(default="", alias="ASYNC_DATABASE_URL")
@@ -179,6 +180,20 @@ class Settings(BaseSettings):
     def async_database_url(self) -> str:
         """Async SQLAlchemy URL (postgresql+asyncpg://) derived from DATABASE_URL."""
         raw = self.async_database_url_override or self.database_url
+        if raw.startswith("postgresql+asyncpg://"):
+            return raw
+        if raw.startswith("postgresql+psycopg://"):
+            return raw.replace("postgresql+psycopg://", "postgresql+asyncpg://", 1)
+        if raw.startswith("postgresql://"):
+            return raw.replace("postgresql://", "postgresql+asyncpg://", 1)
+        if raw.startswith("postgres://"):
+            return raw.replace("postgres://", "postgresql+asyncpg://", 1)
+        return raw
+
+    @property
+    def async_admin_database_url(self) -> str:
+        """Separate async pool URL for /admin-api (DATABASE_URL_ADMIN, never shared with reelvani_app)."""
+        raw = self.database_url_admin or self.async_database_url_override or self.database_url
         if raw.startswith("postgresql+asyncpg://"):
             return raw
         if raw.startswith("postgresql+psycopg://"):

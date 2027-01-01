@@ -22,7 +22,7 @@ from app.core.security import csrf_matches
 from app.db.compat import new_uuid7
 from app.db.models.billing_ai_audit import AiProviderSetting, AiRoute, AuditLog
 from app.db.models.user import AdminUser
-from app.db.session import get_async_db
+from app.db.session import get_admin_async_db
 
 router = APIRouter(prefix="/admin/ai", tags=["admin-ai"])
 
@@ -92,9 +92,18 @@ class AdminDashboardResponse(BaseModel):
 
 async def require_admin_read(
     x_admin_user_id: str | None = Header(default=None, alias="X-Admin-User-Id"),
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> AdminActor:
-    """Require an active row in admin_users with MFA enabled (never normal user role)."""
+    """Require an active row in admin_users with MFA enabled (never normal user role).
+
+    Header-only admin auth is disabled in staging and production; use /admin-api session cookie.
+    """
+    if get_settings().app_env in ("staging", "production"):
+        raise AppError(
+            401,
+            "admin_auth_required",
+            "Use /admin-api cookie session authentication in staging and production.",
+        )
     if not x_admin_user_id:
         raise AppError(401, "admin_auth_required", "Admin sign in with 2-step verification required.")
     try:
@@ -146,7 +155,7 @@ def _record_admin_audit(db: AsyncSession, actor: AdminActor, action: str, old_va
 @router.get("/providers", response_model=list[ProviderStatusItem])
 async def list_providers(
     _actor: AdminActor = Depends(require_admin_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> list[ProviderStatusItem]:
     rows = {r.provider: r.enabled for r in (await db.scalars(select(AiProviderSetting))).all()}
     items: list[ProviderStatusItem] = []
@@ -168,7 +177,7 @@ async def toggle_provider(
     provider: ProviderName,
     body: ProviderToggleBody,
     actor: AdminActor = Depends(require_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> ProviderStatusItem:
     existing = (
         await db.scalars(select(AiProviderSetting).where(AiProviderSetting.provider == provider))
@@ -221,7 +230,7 @@ async def test_provider_connection(
 @router.get("/routes", response_model=list[RouteItem])
 async def list_routes(
     _actor: AdminActor = Depends(require_admin_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> list[RouteItem]:
     enabled_map = {r.provider: r.enabled for r in (await db.scalars(select(AiProviderSetting))).all()}
     routes = (await db.scalars(select(AiRoute))).all()
@@ -247,7 +256,7 @@ async def update_route(
     task: str,
     body: RouteUpdateBody,
     actor: AdminActor = Depends(require_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> RouteItem:
     existing = (await db.scalars(select(AiRoute).where(AiRoute.task == task))).first()
     old_val = list(existing.provider_order_json) if existing else []
@@ -289,7 +298,7 @@ async def update_route(
 async def set_global_kill_switch(
     body: KillSwitchBody,
     actor: AdminActor = Depends(require_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> KillSwitchResponse:
     s = get_settings()
     _record_admin_audit(db, actor, "ai.kill_switch", s.ai_global_enabled, body.enabled)
@@ -305,7 +314,7 @@ async def set_global_kill_switch(
 async def get_admin_ai_dashboard(
     response: Response,
     actor: AdminActor = Depends(require_admin_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> AdminDashboardResponse:
     response.headers["Cache-Control"] = "no-store"
     s = get_settings()

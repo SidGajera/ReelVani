@@ -33,6 +33,18 @@ async_engine = create_async_engine(
 )
 AsyncSessionLocal = async_sessionmaker(bind=async_engine, expire_on_commit=False)
 
+# Separate pool for /admin-api and /admin/ai (DATABASE_URL_ADMIN, never shared with reelvani_app).
+admin_async_engine = create_async_engine(
+    _s.async_admin_database_url,
+    pool_size=max(2, _s.db_pool_size // 2),
+    max_overflow=max(2, _s.db_max_overflow // 2),
+    pool_pre_ping=_s.db_pool_pre_ping,
+    pool_recycle=_s.db_pool_recycle,
+    pool_timeout=_s.db_pool_timeout,
+    connect_args=_async_connect_args,
+)
+AdminAsyncSessionLocal = async_sessionmaker(bind=admin_async_engine, expire_on_commit=False)
+
 
 def get_db() -> Iterator[Session]:
     """Sync session dependency (kept for Alembic/CLI scripts)."""
@@ -46,7 +58,14 @@ async def get_async_db() -> AsyncIterator[AsyncSession]:
         yield session
 
 
+async def get_admin_async_db() -> AsyncIterator[AsyncSession]:
+    """Dedicated async session dependency for admin routes (DATABASE_URL_ADMIN)."""
+    async with AdminAsyncSessionLocal() as session:
+        yield session
+
+
 async def dispose_engines() -> None:
     """Gracefully dispose DB connection pools on shutdown."""
+    await admin_async_engine.dispose()
     await async_engine.dispose()
     engine.dispose()

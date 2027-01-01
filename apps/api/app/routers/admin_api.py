@@ -44,7 +44,7 @@ from app.db.models.business import Business
 from app.db.models.jobs import RenderJob
 from app.db.models.marketing import WaitlistEntry
 from app.db.models.user import AdminUser, User
-from app.db.session import get_async_db
+from app.db.session import get_admin_async_db
 from app.services.admin_audit import mask_phone_e164, record_admin_audit
 
 router = APIRouter(prefix="/admin-api", tags=["admin-api"])
@@ -72,7 +72,7 @@ def _utcnow() -> datetime:
 async def get_admin_session(
     request: Request,
     session_cookie: str | None = Cookie(default=None, alias=ADMIN_SESSION_COOKIE),
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> AdminContext:
     if not session_cookie:
         raise AppError(401, "admin_auth_required", "Admin sign in required.")
@@ -203,7 +203,7 @@ async def admin_login(
     body: AdminLoginBody,
     request: Request,
     response: Response,
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     s = get_settings()
     ts = _utcnow()
@@ -296,7 +296,7 @@ async def admin_login(
 async def admin_logout(
     response: Response,
     ctx: AdminContext = Depends(get_admin_session),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, str]:
     ts = _utcnow()
     ctx.session.revoked_at = ts
@@ -335,7 +335,7 @@ async def admin_me(ctx: AdminContext = Depends(get_admin_session)) -> dict[str, 
 @router.get("/overview")
 async def admin_overview(
     _ctx: AdminContext = Depends(require_super_admin_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     users_count = int((await db.scalar(select(func.count()).select_from(User))) or 0)
     open_tickets = int(
@@ -351,7 +351,7 @@ async def admin_overview(
 @router.get("/ai")
 async def admin_ai_control(
     _ctx: AdminContext = Depends(require_super_admin_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     s = get_settings()
     key_map = {"openai": s.openai_api_key, "gemini": s.gemini_api_key, "claude": s.anthropic_api_key}
@@ -381,7 +381,7 @@ async def admin_ai_control(
 async def admin_toggle_ai_global(
     body: ReasonToggleBody,
     ctx: AdminContext = Depends(require_super_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     reason = body.reason if not body.enabled else (body.reason or "Enabled AI gateway")
     record_admin_audit(
@@ -412,7 +412,7 @@ async def admin_toggle_provider(
     provider: Literal["openai", "gemini", "claude"],
     body: ReasonToggleBody,
     ctx: AdminContext = Depends(require_super_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     row = (await db.scalars(select(AiProviderSetting).where(AiProviderSetting.provider == provider))).first()
     if row is None:
@@ -441,7 +441,7 @@ async def admin_toggle_provider(
 async def admin_test_provider(
     provider: Literal["openai", "gemini", "claude"],
     ctx: AdminContext = Depends(require_super_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     s = get_settings()
     adapters = build_default_llm_adapters(s)
@@ -466,7 +466,7 @@ async def admin_update_route(
     task: str,
     body: RouteEditBody,
     ctx: AdminContext = Depends(require_super_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     row = (await db.scalars(select(AiRoute).where(AiRoute.task == task))).first()
     if row is None:
@@ -504,7 +504,7 @@ async def admin_update_route(
 async def admin_ai_usage(
     limit: int = Query(default=20, ge=1, le=50),
     _ctx: AdminContext = Depends(require_super_admin_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     rows = list(
         (await db.scalars(select(AiUsage).order_by(AiUsage.created_at.desc()).limit(limit))).all()
@@ -532,7 +532,7 @@ async def admin_ai_usage(
 async def admin_list_users(
     limit: int = Query(default=20, ge=1, le=50),
     ctx: AdminContext = Depends(require_support_or_super_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     users = list((await db.scalars(select(User).order_by(User.created_at.desc()).limit(limit))).all())
     items = []
@@ -560,7 +560,7 @@ async def admin_list_users(
 async def admin_user_profile(
     user_id: uuid.UUID,
     ctx: AdminContext = Depends(require_support_or_super_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     user = (await db.scalars(select(User).where(User.id == user_id))).first()
     if user is None:
@@ -608,7 +608,7 @@ async def admin_suspend_user(
     user_id: uuid.UUID,
     body: ReasonOnlyBody,
     ctx: AdminContext = Depends(require_super_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     user = (await db.scalars(select(User).where(User.id == user_id))).first()
     if user is None:
@@ -634,7 +634,7 @@ async def admin_suspend_user(
 async def admin_list_subscriptions(
     limit: int = Query(default=20, ge=1, le=50),
     _ctx: AdminContext = Depends(require_super_admin_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     rows = list(
         (await db.scalars(select(Subscription).order_by(Subscription.created_at.desc()).limit(limit))).all()
@@ -657,7 +657,7 @@ async def admin_refund_subscription(
     sub_id: uuid.UUID,
     body: ReasonOnlyBody,
     ctx: AdminContext = Depends(require_super_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     record_admin_audit(
         db,
@@ -679,7 +679,7 @@ async def admin_change_subscription_plan(
     sub_id: uuid.UUID,
     body: PlanChangeBody,
     ctx: AdminContext = Depends(require_super_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     sub = (await db.scalars(select(Subscription).where(Subscription.id == sub_id))).first()
     plan = (await db.scalars(select(Plan).where(Plan.code == body.plan_code))).first()
@@ -706,7 +706,7 @@ async def admin_change_subscription_plan(
 @router.get("/tickets/sections")
 async def admin_ticket_sections(
     _ctx: AdminContext = Depends(require_support_or_super_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     rows = list((await db.scalars(select(TicketSection).order_by(TicketSection.code.asc()).limit(50))).all())
     return {
@@ -722,7 +722,7 @@ async def admin_list_tickets(
     limit: int = Query(default=20, ge=1, le=50),
     status: str | None = Query(default=None),
     ctx: AdminContext = Depends(require_support_or_super_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     stmt = select(Ticket)
     if status:
@@ -750,7 +750,7 @@ async def admin_list_tickets(
 async def admin_ticket_detail(
     ticket_id: uuid.UUID,
     ctx: AdminContext = Depends(require_support_or_super_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     ticket = (await db.scalars(select(Ticket).where(Ticket.id == ticket_id))).first()
     if ticket is None:
@@ -791,7 +791,7 @@ async def admin_reply_ticket(
     ticket_id: uuid.UUID,
     body: AdminTicketReplyBody,
     ctx: AdminContext = Depends(require_super_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     ticket = (await db.scalars(select(Ticket).where(Ticket.id == ticket_id))).first()
     if ticket is None:
@@ -834,7 +834,7 @@ async def admin_reply_ticket(
 async def admin_resolve_ticket(
     ticket_id: uuid.UUID,
     ctx: AdminContext = Depends(require_super_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     ticket = (await db.scalars(select(Ticket).where(Ticket.id == ticket_id))).first()
     if ticket is None:
@@ -863,7 +863,7 @@ async def admin_resolve_ticket(
 async def admin_list_jobs(
     limit: int = Query(default=20, ge=1, le=50),
     _ctx: AdminContext = Depends(require_engineer_or_super_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     rows = list((await db.scalars(select(RenderJob).order_by(RenderJob.created_at.desc()).limit(limit))).all())
     return {
@@ -883,7 +883,7 @@ async def admin_list_jobs(
 @router.get("/plans")
 async def admin_list_plans(
     _ctx: AdminContext = Depends(require_super_admin_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     rows = list((await db.scalars(select(Plan).order_by(Plan.code.asc()).limit(50))).all())
     return {
@@ -904,7 +904,7 @@ async def admin_update_plan(
     code: str,
     body: PlanUpdateBody,
     ctx: AdminContext = Depends(require_super_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     plan = (await db.scalars(select(Plan).where(Plan.code == code))).first()
     if plan is None:
@@ -932,7 +932,7 @@ async def admin_update_plan(
 async def admin_list_policy_rules(
     limit: int = Query(default=20, ge=1, le=50),
     _ctx: AdminContext = Depends(require_super_admin_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     rows = list((await db.scalars(select(PolicyRule).order_by(PolicyRule.code.asc()).limit(limit))).all())
     return {
@@ -954,7 +954,7 @@ async def admin_list_policy_rules(
 async def admin_create_policy_rule(
     body: PolicyRuleBody,
     ctx: AdminContext = Depends(require_super_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     rule = PolicyRule(
         id=new_uuid7(),
@@ -986,7 +986,7 @@ async def admin_create_policy_rule(
 async def admin_list_audit_log(
     limit: int = Query(default=20, ge=1, le=50),
     _ctx: AdminContext = Depends(require_engineer_or_super_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     rows = list(
         (await db.scalars(select(AdminAuditLog).order_by(AdminAuditLog.created_at.desc()).limit(limit))).all()
@@ -1019,7 +1019,7 @@ async def admin_system_health(
 @router.get("/settings")
 async def admin_get_settings(
     _ctx: AdminContext = Depends(require_super_admin_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     flags = list((await db.scalars(select(FeatureFlag).order_by(FeatureFlag.key.asc()).limit(50))).all())
     return {
@@ -1035,7 +1035,7 @@ async def admin_set_flag(
     key: str,
     body: ReasonToggleBody,
     ctx: AdminContext = Depends(require_super_admin_write),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     action = "ai.global.toggle" if key == "ai_global" else "settings.flag.update"
     reason = body.reason if (key == "ai_global" and not body.enabled) else (body.reason or "Flag updated")
@@ -1075,7 +1075,7 @@ async def admin_list_waitlist(
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
     _ctx: AdminContext = Depends(require_super_admin_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> dict[str, Any]:
     total = int((await db.scalar(select(func.count()).select_from(WaitlistEntry))) or 0)
     rows = list(
@@ -1114,7 +1114,7 @@ async def admin_list_waitlist(
 @router.get("/waitlist/export.csv")
 async def admin_export_waitlist_csv(
     ctx: AdminContext = Depends(require_super_admin_read),  # noqa: B008
-    db: AsyncSession = Depends(get_async_db),  # noqa: B008
+    db: AsyncSession = Depends(get_admin_async_db),  # noqa: B008
 ) -> Response:
     import csv
     import io

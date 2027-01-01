@@ -6,7 +6,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from app.core.redis import get_redis
-from app.db.session import get_async_db
+from app.db.session import get_admin_async_db, get_async_db
 from app.main import app
 
 
@@ -63,6 +63,7 @@ def test_waitlist_honeypot_consent_dedupe_and_analytics() -> None:
         return fake_redis
 
     app.dependency_overrides[get_async_db] = _db
+    app.dependency_overrides[get_admin_async_db] = _db
     app.dependency_overrides[get_redis] = _redis
     try:
         client = TestClient(app)

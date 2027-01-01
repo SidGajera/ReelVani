@@ -23,7 +23,7 @@ from app.db.models.admin_support import (
 )
 from app.db.models.business import Business
 from app.db.models.user import AdminUser, User
-from app.db.session import get_async_db
+from app.db.session import get_admin_async_db, get_async_db
 from app.main import app
 from app.routers.admin_api import ADMIN_CSRF_COOKIE, ADMIN_SESSION_COOKIE
 from app.services.admin_audit import mask_phone_e164
@@ -168,6 +168,7 @@ def test_admin_login_totp_and_5_try_lockout() -> None:
         yield db
 
     app.dependency_overrides[get_async_db] = _override_db
+    app.dependency_overrides[get_admin_async_db] = _override_db
     try:
         client = TestClient(app)
         # 4 wrong tries -> 401
@@ -250,6 +251,7 @@ def test_rbac_engineer_support_expiry_csrf_phone_mask_and_audit() -> None:
         yield db_eng
 
     app.dependency_overrides[get_async_db] = _ov_eng
+    app.dependency_overrides[get_admin_async_db] = _ov_eng
     try:
         c = TestClient(app)
         c.cookies.set(ADMIN_SESSION_COOKIE, eng_tok)
@@ -269,6 +271,7 @@ def test_rbac_engineer_support_expiry_csrf_phone_mask_and_audit() -> None:
         yield db_exp
 
     app.dependency_overrides[get_async_db] = _ov_exp
+    app.dependency_overrides[get_admin_async_db] = _ov_exp
     try:
         c = TestClient(app)
         c.cookies.set(ADMIN_SESSION_COOKIE, exp_tok)
@@ -285,6 +288,7 @@ def test_rbac_engineer_support_expiry_csrf_phone_mask_and_audit() -> None:
         yield db_sa
 
     app.dependency_overrides[get_async_db] = _ov_sa
+    app.dependency_overrides[get_admin_async_db] = _ov_sa
     try:
         c = TestClient(app)
         c.cookies.set(ADMIN_SESSION_COOKIE, sa_tok)
@@ -341,6 +345,7 @@ def test_tickets_isolation_internal_notes_hidden_status_transitions_and_rating()
         yield db
 
     app.dependency_overrides[get_async_db] = _ov_db
+    app.dependency_overrides[get_admin_async_db] = _ov_db
     tok_a = create_access_token(subject=str(user_a.id))
     tok_b = create_access_token(subject=str(user_b.id))
     try:
