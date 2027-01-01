@@ -5,6 +5,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, Request, Response
 
+from app.db.retry import run_with_db_retry
 from app.deps.auth import BusinessContext, get_current_business
 from app.schemas.render import (
     GenerateRequestBody,
@@ -54,16 +55,20 @@ async def post_generate(
             response.status_code = cached[0]
             return GenerateResponse.model_validate(cached[1])
     job, outputs, variant_map, plan_code, watermark_free, queue_pos, created = (
-        await create_generate_job(
+        await run_with_db_retry(
             ctx.db,
-            business_id=ctx.business_id,
-            user_id=ctx.user.id,
-            project_id=project_id,
-            idempotency_key=effective_key,
-            options=body.options,
-            request_id=rid,
-            ip=ip,
-            ua=ua,
+            lambda: create_generate_job(
+                ctx.db,
+                business_id=ctx.business_id,
+                user_id=ctx.user.id,
+                project_id=project_id,
+                idempotency_key=effective_key,
+                options=body.options,
+                request_id=rid,
+                ip=ip,
+                ua=ua,
+            ),
+            operation="generate_quota_reserve",
         )
     )
     if not created:
