@@ -83,6 +83,11 @@ async def post_generate(
         watermark_free=watermark_free,
         plan_code=plan_code,
         queue_position=queue_pos,
+        queue_message=(
+            f"You are number {queue_pos} in line. We will notify you as soon as your reel is ready."
+            if queue_pos is not None
+            else None
+        ),
         outputs=[
             RenderOutputResponse(
                 id=o.id,

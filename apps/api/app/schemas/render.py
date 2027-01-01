@@ -61,6 +61,7 @@ class GenerateResponse(BaseModel):
     watermark_free: bool
     plan_code: str
     queue_position: int | None = None
+    queue_message: str | None = None
     outputs: list[RenderOutputResponse]
     reassurance: str = "Nothing posts without your approval. Easy undo anytime."
     created_at: datetime

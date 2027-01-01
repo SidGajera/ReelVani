@@ -113,9 +113,29 @@ async def create_job_idempotent(
         )
         or 0
     )
+    if queued_biz >= s.worker_max_queued_jobs_per_business:
+        raise AppError(
+            429,
+            "business_queue_limit",
+            f"You already have {queued_biz} videos waiting in line. Please wait for one to finish.",
+        )
+    queued_global = int(
+        (
+            await db.scalar(
+                select(func.count()).select_from(RenderJob).where(RenderJob.state == "queued")
+            )
+        )
+        or 0
+    )
+    if queued_global >= s.worker_global_max_queued_jobs:
+        raise AppError(
+            429,
+            "queue_full",
+            "Our render queue is temporarily full. Please try again in a few minutes.",
+        )
     queue_position: int | None = None
-    if running_biz >= s.worker_max_jobs_per_business:
-        queue_position = queued_biz + 1
+    if running_biz >= s.worker_max_jobs_per_business or queued_global > 0:
+        queue_position = queued_global + 1
 
     job_id = new_uuid7()
     job = RenderJob(

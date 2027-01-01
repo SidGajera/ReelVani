@@ -64,7 +64,14 @@ def _to_job_response(
         stage=job.stage,
         attempt=job.attempt,
         error_code=job.error_code,
-        friendly_message=friendly_job_message(job.error_code),
+        friendly_message=(
+            friendly_job_message(job.error_code)
+            or (
+                f"You are number {queue_position} in line."
+                if queue_position is not None
+                else None
+            )
+        ),
         queue_position=queue_position,
         outputs=out_items,
         started_at=job.started_at,

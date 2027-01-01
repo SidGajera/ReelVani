@@ -62,7 +62,9 @@ class Settings(BaseSettings):
     redis_socket_timeout_seconds: float = Field(default=2.0, gt=0.1, le=30.0)
 
     # Job queue caps and retries (Step 6: arq with media / asr / render queues)
-    worker_max_jobs_per_business: int = Field(default=2, ge=1, le=20)
+    worker_max_jobs_per_business: int = Field(default=1, ge=1, le=20)
+    worker_max_queued_jobs_per_business: int = Field(default=5, ge=1, le=50)
+    worker_global_max_queued_jobs: int = Field(default=100, ge=10, le=5000)
     worker_global_max_running_jobs: int = Field(default=20, ge=1, le=500)
     job_max_attempts: int = Field(default=3, ge=1, le=10)
     queue_media_name: str = "media"
