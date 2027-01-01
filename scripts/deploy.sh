@@ -217,7 +217,16 @@ if ! wait_for_ready "http://127.0.0.1:${API_PORT}/ready"; then
   rollback
 fi
 
-log "8. Pruning old releases (keeping last $KEEP_RELEASES)..."
+if [ -n "${SMOKE_BASE_URL:-}" ] || [ "${DEPLOY_RUN_SMOKE:-1}" = "1" ]; then
+  TARGET_SMOKE_URL="${SMOKE_BASE_URL:-http://127.0.0.1:${API_PORT}}"
+  log "8. Running post-deploy smoke test against ${TARGET_SMOKE_URL}..."
+  if ! "$VENV_DIR/bin/python" "$NEW_RELEASE/scripts/smoke_full_flow.py" --base-url "$TARGET_SMOKE_URL"; then
+    log "ERROR: Post-deploy smoke test failed! Rolling back."
+    rollback
+  fi
+fi
+
+log "9. Pruning old releases (keeping last $KEEP_RELEASES)..."
 ls -1dt "$RELEASES_DIR"/*/ 2>/dev/null | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf
 
 log "Deploy complete: $NEW_RELEASE"
