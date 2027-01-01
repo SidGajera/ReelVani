@@ -160,6 +160,8 @@ async def create_ticket(
     ).first()
     goal_minutes = section.first_reply_goal_minutes if section is not None else 240
     ts = _utcnow()
+    ctx_payload = body.context.model_dump(mode="json", exclude_none=True)
+    ctx_payload["request_id"] = getattr(request.state, "request_id", "-")
     ticket = Ticket(
         id=new_uuid7(),
         user_id=user.id,
@@ -168,7 +170,7 @@ async def create_ticket(
         subject=body.subject.strip(),
         status="open",
         priority=body.priority,
-        context_json=body.context.model_dump(mode="json", exclude_none=True),
+        context_json=ctx_payload,
         first_reply_due_at=ts + timedelta(minutes=goal_minutes),
         customer_unread=False,
         whatsapp_notify_allowed=body.whatsapp_notify_allowed,

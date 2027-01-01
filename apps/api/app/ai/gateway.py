@@ -37,6 +37,7 @@ class AiUsageRecord:
     latency_ms: int
     cache_hit: bool
     status: str
+    request_id: str = "-"
 
 
 UsageSink = Callable[[AiUsageRecord], Awaitable[None]]
@@ -85,6 +86,15 @@ class AiGateway:
         self.alerts: list[str] = []
 
     async def _log_usage(self, rec: AiUsageRecord) -> None:
+        log.info(
+            "ai_call task=%s provider=%s status=%s cache_hit=%s latency_ms=%d",
+            rec.task,
+            rec.provider,
+            rec.status,
+            rec.cache_hit,
+            rec.latency_ms,
+            extra={"request_id": rec.request_id},
+        )
         if self._usage_sink is not None:
             await self._usage_sink(rec)
 
@@ -111,7 +121,11 @@ class AiGateway:
         context: BusinessAiContext,
         output_schema: type[OutputT],
         fallback_factory: Callable[[], OutputT],
+        request_id: str | None = None,
     ) -> GatewayResult[OutputT]:
+        from app.core.logging import get_request_id
+
+        eff_rid = request_id or get_request_id()
         version = self._prompt_versions.get(task, 1)
 
         # 1. Global kill switch (env OR DB flag)
@@ -121,7 +135,7 @@ class AiGateway:
                 AiUsageRecord(
                     business_id=context.business_id, task=task, provider="rule_fallback", model="rules",
                     prompt_version=version, tokens_in=0, tokens_out=0, cost_micro=0, latency_ms=0,
-                    cache_hit=False, status="kill_switch",
+                    cache_hit=False, status="kill_switch", request_id=eff_rid,
                 )
             )
             return GatewayResult(
