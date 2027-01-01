@@ -56,7 +56,7 @@ abstract class AudioTrack implements Built<AudioTrack, AudioTrackBuilder> {
   static void _defaults(AudioTrackBuilder b) => b
       ..duckingDb = -12.0
       ..duckingEnabled = true
-      ..eqPreset = AudioTrackEqPresetEnum.valueOf('voice_clarity')
+      ..eqPreset = AudioTrackEqPresetEnum.voiceClarity
       ..ttsUserConfirmed = false
       ..voiceCloneDetected = false
       ..voiceoverSource = AudioTrackVoiceoverSourceEnum.valueOf('none');

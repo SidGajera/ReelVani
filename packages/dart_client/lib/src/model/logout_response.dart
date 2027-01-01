@@ -25,7 +25,7 @@ abstract class LogoutResponse implements Built<LogoutResponse, LogoutResponseBui
 
   @BuiltValueHook(initializeBuilder: true)
   static void _defaults(LogoutResponseBuilder b) => b
-      ..status = LogoutResponseStatusEnum.valueOf('logged_out');
+      ..status = LogoutResponseStatusEnum.loggedOut;
 
   @BuiltValueSerializer(custom: true)
   static Serializer<LogoutResponse> get serializer => _$LogoutResponseSerializer();

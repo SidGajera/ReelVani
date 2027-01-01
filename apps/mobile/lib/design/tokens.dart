@@ -7,13 +7,13 @@ abstract final class AppColors {
   static const Color surface = Color(0xFFFFFFFF);
   static const Color ink = Color(0xFF111827);
   static const Color ink2 = Color(0xFF4B5563);
-  static const Color ink3 = Color(0xFF6B7280);
+  static const Color ink3 = Color(0xFF596170);     // WCAG AA >= 5.7:1 on bg & surface
   static const Color line = Color(0xFFE5E7EB);
   static const Color brand = Color(0xFFF97316);    // 5% primary CTA only
   static const Color brandPressed = Color(0xFFEA580C);
   static const Color accent = Color(0xFF6D28D9);   // 10% AI & Policy Shield
   static const Color accentSoft = Color(0xFFF5F3FF);
-  static const Color ok = Color(0xFF059669);
+  static const Color ok = Color(0xFF047857);       // WCAG AA >= 5.2:1 on okSoft & surface
   static const Color okSoft = Color(0xFFECFDF5);
   static const Color gold = Color(0xFFE8A317);     // Kesar captions
   static const Color danger = Color(0xFFB91C1C);

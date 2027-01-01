@@ -105,6 +105,42 @@ async def post_job(
 
 
 @router.get(
+    "/active",
+    summary="List the active business's running and queued jobs for mobile resync on app open",
+)
+async def list_active_jobs(
+    ctx: BusinessContext = Depends(get_current_business),  # noqa: B008
+) -> dict[str, list[JobResponse]]:
+    rows = list(
+        (
+            await ctx.db.scalars(
+                select(RenderJob)
+                .where(
+                    RenderJob.business_id == ctx.business_id,
+                    RenderJob.state.in_(("queued", "running")),
+                )
+                .order_by(RenderJob.created_at.desc())
+                .limit(50)
+            )
+        ).all()
+    )
+    items: list[JobResponse] = []
+    for job in rows:
+        outputs = list(
+            (
+                await ctx.db.scalars(
+                    select(RenderOutput).where(
+                        RenderOutput.render_job_id == job.id,
+                        RenderOutput.business_id == ctx.business_id,
+                    )
+                )
+            ).all()
+        )
+        items.append(_to_job_response(job, outputs=outputs))
+    return {"items": items}
+
+
+@router.get(
     "/{job_id}",
     response_model=JobResponse,
     summary="Poll job progress, stage, and per-output states (SSE fallback)",

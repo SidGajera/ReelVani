@@ -34,7 +34,7 @@ abstract class TailoredForMark implements Built<TailoredForMark, TailoredForMark
   @BuiltValueHook(initializeBuilder: true)
   static void _defaults(TailoredForMarkBuilder b) => b
       ..enabled = true
-      ..previewOnly = TailoredForMarkPreviewOnlyEnum.valueOf(true)
+      ..previewOnly = TailoredForMarkPreviewOnlyEnum.true_
       ..text = 'Tailored for Your Studio';
 
   @BuiltValueSerializer(custom: true)

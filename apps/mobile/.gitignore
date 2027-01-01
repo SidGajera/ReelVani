@@ -43,3 +43,11 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+# Release signing secrets (never commit)
+*.jks
+*.keystore
+android/key.properties
+key.properties
+*.aab
+google-services.json
+firebase_options_*.dart

@@ -29,7 +29,7 @@ abstract class LogoutAllResponse implements Built<LogoutAllResponse, LogoutAllRe
 
   @BuiltValueHook(initializeBuilder: true)
   static void _defaults(LogoutAllResponseBuilder b) => b
-      ..status = LogoutAllResponseStatusEnum.valueOf('logged_out_all');
+      ..status = LogoutAllResponseStatusEnum.loggedOutAll;
 
   @BuiltValueSerializer(custom: true)
   static Serializer<LogoutAllResponse> get serializer => _$LogoutAllResponseSerializer();

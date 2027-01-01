@@ -1,5 +1,119 @@
 # WORK LOG (newest first, never delete entries)
 
+## 2027-01-01: Entry 102 Senior production-readiness audit re-verification
+- Confirmed Entry 89 audit report (`docs/AUDIT_2027-01-01.md`) and all 14 atomic commits (`98bbd03`..`2444ac4`) remain intact on `wip/uncommitted-work` (no duplicate commits or rewrites).
+- Updated Section 5 wording in `docs/AUDIT_2027-01-01.md` to reflect completed P0 commits.
+- Re-verified: `pytest tests/test_quota_concurrency.py tests/test_db_retry.py tests/test_backpressure.py -q` -> **`7 passed in 2.57s`** (`API_P0_EXIT=0`).
+
+## 2027-01-01: Entry 101 Play Store readiness delta (item 0 dataSync/notifications + Firebase Data safety)
+- Added Section 0 (`dataSync` foreground service declaration + 20 to 30s screen recording checklist; verbatim `POST_NOTIFICATIONS` rationale & channels), updated Section 3 (`REQUEST_INSTALL_PACKAGES` stripped + `FOREGROUND_SERVICE_DATA_SYNC` manifest match note), expanded Section 4 Data safety answers (Firebase Analytics opt-in 12-event allowlist, Firebase Crashlytics opt-in hashed user ID, Sentry, FCM), and updated Section 9 Pre-upload gate in `docs/PLAY_STORE_CHECKLIST.md`.
+- Added the `dataSync` screen recording step to `docs/MANUAL_TEST.md`.
+- Verified: `EM_DASH_FILES: []`, `python scripts/check_env_names.py` `ok` (`ENV_CHECK_EXIT=0`), `flutter test test/release_readiness_test.dart` **`4/4 All tests passed!`** (`RELEASE_TEST_EXIT=0`).
+- External/hardware items remain blocked locally: `STAGING_API_URL_SET=False`, `PROD_API_URL_SET=False`, `KEYSTORE_PATH_SET=False`, `adb devices` empty.
+
+## 2027-01-01: Entry 100 Google Play in-app updates + docs/UPDATE_TEST.md
+- Stripped `REQUEST_INSTALL_PACKAGES` via `tools:node="remove"` in `apps/mobile/android/app/src/main/AndroidManifest.xml`.
+- Added `apps/mobile/lib/core/in_app_update_controller.dart`: `PlayUpdateGateway`, `UnavailablePlayUpdateGateway`, `UpdateDecision`, `UpdateErrorKind`, `RemoteAppConfig`, `PlayUpdateInfo`, `PlayUpdateResult`, `InAppUpdateState`, and `InAppUpdateController` (6 h check throttle, 2-day flexible staleness, 24 h dismissal persistence, immediate cancel stays blocking, fallback to `update_url` + debug notice, error mapping, and PII-free `AnalyticsService` events `update_prompt_shown`/`update_tapped`/`update_failed`).
+- Created `docs/UPDATE_TEST.md` (Play internal testing track N -> N+1 flexible flow, then raising `min_app_version` for immediate flow).
+- Added `apps/mobile/test/in_app_update_test.dart`.
+- Verified: `EM_DASH_FILES: []`, `flutter analyze lib/core/in_app_update_controller.dart test/in_app_update_test.dart` **`No issues found! (ran in 3.2s)`** (`ANALYZE_EXIT=0`), `flutter test test/in_app_update_test.dart` **`4/4 All tests passed!`** (`UPDATE_TEST_EXIT=0`).
+
+## 2027-01-01: Entry 98 Background progress notifications + docs/NOTIFICATIONS.md
+- Added `apps/mobile/lib/core/background_notifications.dart`: 3 Android channel specs (`video_progress`, `video_ready`, `app_updates`), deterministic `notificationIdForJob(jobId)`, top-level `@pragma('vm:entry-point')` background handler, `BackgroundNotificationStateMachine` (foreground suppression, `5 s` throttle, `onAppResumed` cancel-all + `GET /v1/jobs/active` resync, final `render_done`/`render_partial`/`render_failed` replacement + Retry action, permission-denied one-time tip, and upload `dataSync` foreground notification gate).
+- Expanded ARB files (`en`/`hi`/`gu`/`mr`) to `368` keys (exact parity, zero em dashes).
+- Created `docs/NOTIFICATIONS.md` with force-stop limits and Xiaomi/Oppo/Vivo autostart & battery guides.
+- Added `apps/mobile/test/background_notifications_test.dart`.
+- Verified: `flutter gen-l10n` exit `0`, `flutter analyze` **`No issues found! (16.3s)`**, `flutter test test/background_notifications_test.dart` **`4/4 All tests passed!`**.
+
+## 2027-01-01: Entry 92 Flutter mobile Firebase, consent toggles, and AnalyticsService delta
+- Audited `packages/shared-contracts/openapi.json` (`97 paths`): all referenced endpoints exist.
+- Added `lib/core/analytics_and_crash.dart` (fixed 12-event `AnalyticsEvent` allowlist, PII key stripping + redaction, shared 16-char SHA-256 hashed user ID, `app_version`/`flavor` keys, `kDebugMode` hard-OFF, `FlutterError.onError`, `PlatformDispatcher.onError`, API 5xx non-fatal with `request_id`).
+- Added `lib/core/consent_controller.dart` + `lib/features/consent/consent_sheet.dart` (two toggles defaulting OFF until accepted; shown on first run in `main.dart` and mirrored in `AccountScreen`).
+- Wired `onApi5xx` in `api_client.dart` + `auth_controller.dart`, added debug-only **Test crash** button in `StudioShellScreen`, added `google-services.json` & `firebase_options_*.dart` to `apps/mobile/.gitignore`, created `docs/FIREBASE_SETUP.md`.
+- Expanded ARB files (`en`/`hi`/`gu`/`mr`) to `359` keys (exact parity, zero em dashes) and added `test/analytics_consent_test.dart`.
+- Fixed scroll position assertion in `test/f6_flows_test.dart` (`Pixel 8` below fold after adding consent toggles).
+- Verified: `flutter gen-l10n` exit `0`, `flutter analyze` **`No issues found! (73.5s)`**, full `flutter test` `71/72` + targeted `test/f6_flows_test.dart test/analytics_consent_test.dart` **`10/10 passed`**.
+
+## 2027-01-01: Entry 91 Mobile API Readiness (closed item 3b gap + GET /v1/jobs/active)
+- Audited points 1 to 8: points 1, 2, 3, 4, 5, 6, 7, 8 were already built and passing (`test_mobile_readiness.py` `5/5`).
+- Closed **item 3b** in `apps/worker/worker/tasks/push_notify.py`: added `ProgressPushThrottler` (stage change or `>= 10 s`), `send_render_progress_push` (data-only, `NORMAL` priority, `collapse_key=job_id`, respects `notifications_enabled`), and updated `send_render_status_push` (`HIGH` priority, `render_done`/`render_failed`/`render_partial`, `collapse_key=job_id`, respects `notifications_enabled`).
+- Added `GET /v1/jobs/active` in `apps/api/app/routers/jobs.py` (declared before `/{job_id}`).
+- Added `apps/worker/tests/test_push_progress_fcm.py` and `apps/api/tests/test_jobs_active.py`; re-exported `packages/shared-contracts/openapi.json` (`97 paths`); updated `docs/VERIFY_LOG.md`.
+- Verified: API `ruff` + `mypy` clean, `pytest` `6 passed in 3.90s`; worker `ruff` clean, `pytest` `3 passed in 0.45s`.
+
+## 2027-01-01: Entry 90 Confirmed architecture for P1-17 to P1-22 and W1-17 to W1-22
+- Checked repo before moving or rebuilding: Step 11 web screens already live intact in `_parked_customer_web/` (`generate-options.tsx`, `job-progress-ready.tsx`, `your-studio.tsx`, `video-editor-loader.tsx`, `intro-slider.tsx`, `step11-flow.spec.ts`) and Flutter equivalents live in `apps/mobile/lib/features/{render,studio}/` (`69/69` tests green).
+- User confirmed: keep `apps/web/` as the public marketing website, `apps/mobile/` as the Flutter customer app, and leave `_parked_customer_web/` parked untouched. No code moved or overwritten.
+
+## 2027-01-01: Entry 89 Senior production-readiness audit + P0 fixes (one commit each)
+- Audited repo against `docs/PRODUCTION_READINESS.md` and all 17 specific checks; wrote `docs/AUDIT_2027-01-01.md`.
+- Applied 11 code-fixable P0 fixes plus the 20-parallel Free quota test as individual commits (`98bbd03`..`af563aa`): deadlock/serialization retry (`40001`/`40P01`), backpressure queue caps + friendly line position message, separate `DATABASE_URL_ADMIN` pool + disabled header-only admin auth in staging/prod, admin security headers, revoke sessions/push tokens on suspend, `request_id` on tickets & AI Gateway logs, bound `account.purge` callbacks preserving `audit_log`/`invoices`, `deploy.sh` smoke test gate, RPO/RTO targets in `docs/RUNBOOK.md`, `.github/dependabot.yml`, CI `admin-audit` + mock/seed grep + landing JS gzip budget, and `test_quota_concurrency.py`.
+- Verified: `ruff`, `mypy`, `pytest` (`test_quota_concurrency.py`, `test_db_retry.py`, `test_backpressure.py`: `7 passed`; `test_admin_panel_and_tickets.py`, `test_ai_gateway.py`: `9 passed, 1 skipped`), `py_compile` on worker files, YAML checks, `MOCK_SEED_HITS: []`.
+- Uncommitted mobile Entries 81-88 remain cleanly unstaged in the working tree.
+
+## 2027-01-01: Entry 88 Play Store internal and closed testing readiness
+- Configured release signing (`apps/mobile/android/app/build.gradle.kts`, `key.properties.example`, `scripts/create_release_keystore.{ps1,sh}` PKCS12, `.gitignore` rules for `*.jks`/`*.keystore`/`key.properties`/`*.aab`). Never prints passwords; refuses paths inside repo.
+- Added CI `mobile-release-aab` job in `.github/workflows/ci.yml` with automatic `VERSION_CODE = 100 + GITHUB_RUN_NUMBER` bump and AAB artifact upload when secrets exist.
+- Audited `AndroidManifest.xml`: kept only `INTERNET`, `CAMERA`, `RECORD_AUDIO`, `POST_NOTIFICATIONS` (camera/mic `required="false"`), stripped SMS/contacts/location/media/storage via `tools:node="remove"`, set `allowBackup="false"`, `usesCleartextTraffic="false"`. Added `proguard-rules.pro` (Flutter, Sentry, FCM, Play Core deferred components `-dontwarn`).
+- Added `apps/mobile/lib/core/telemetry.dart` (Sentry PII scrubbing for phone/OTP/Bearer/JWT, SHA-256 16-char hashed user ID, ANR `5s`, `tracesSampleRate=0.1`, cold-start `Stopwatch` breadcrumb in `main.dart`, user hashing wired in `auth_controller.dart`).
+- Performance & accessibility: converted `GalleryScreen` to lazy `ListView.builder`; fixed WCAG AA contrast (`ink3` `#596170` `5.76:1`, `ok` `#047857` `5.21:1`, dark `#111827` text on `#F97316` `PrimaryButton`/`ErrorState` `6.33:1`); added missing `IconButton` tooltips (`editor_screen`, `gallery_screen`, `import_videos_screen`); updated `ForceUpdateScreen` golden; added `test/release_readiness_test.dart`.
+- Created `docs/PLAY_STORE_CHECKLIST.md` and `docs/MANUAL_TEST.md`.
+- Verified: `flutter analyze` **`No issues found!`**, `flutter test` **`69/69 All tests passed!`**, `python scripts/check_env_names.py` `ok`, `CI_YAML: VALID`, `EM_DASH_BAD: []`, `bundleProdRelease` with temp PKCS12 keystore **`AAB_BUILD_EXIT=0` (`57.21 MB`, `59,992,226` bytes)**, `TEMP_KEYSTORE_DELETED=True`.
+- Pending external/hardware steps: real upload keystore & CI secrets, staging forced-update check (`STAGING_API_URL` unset), 2 GB RAM + mid-range physical device runs (no `adb` device attached), and `scripts/smoke_full_flow.py --base-url <PROD_API_URL>` (`PROD_API_URL` unset).
+
+## 2027-01-01: Entry 87 F6 Your Studio, gallery and folders, plans, Help, and Account (P1-23 to P1-25c)
+- Added `locale_controller.dart` (immediate `en`/`hi`/`gu`/`mr` switch persisted in `SecureKeyValueStore`, wired in `main.dart`), `studio_repository.dart` (generated `EditorApi`, `AssetsApi` w/ `If-None-Match`/`304`, `BillingApi`, `TicketsApi`, `MobileApi`, plus `InAppBrowserLauncher`), and `account_and_help_controllers.dart` (`GalleryController`, `StudioHomeController`, `HelpController`, `AccountController`).
+- Updated `StudioShellScreen` (greeting by name, memory chips, continue editing, recent videos, empty state, F6 nav) and added `GalleryScreen` (search, folder chips, ETag caching, rename, move to folder, delete with Undo), `PlansScreen` (provider-neutral, billing OFF in pilot, Talk to us creates a `billing` ticket, no payment screens), `HelpScreen` (FAQ, create ticket w/ max 3 attachments via `UploadService` + `logoPickerServiceProvider`, ticket list, `TicketMessagePublic`-only thread + reply), `AccountScreen` (edit profile, business switcher, notifications toggle, immediate language switch, active devices list & revoke, logout, Privacy/Terms in-app browser, Delete account OTP re-confirm + grace period calling `DELETE /v1/me`).
+- Wired `/gallery`, `/plans`, `/help`, and `/account` in `router.dart`.
+- Fixed generated model mismatches (`DeleteAccountResponse.deletionScheduledFor`, `TicketReplyBody.body`), removed unused `image_picker` import in favor of `logoPickerServiceProvider`, cleared `invalid_null_aware_operator` warnings and `use_build_context_synchronously` lints.
+- Expanded ARB files (`en`/`hi`/`gu`/`mr`) to `351` keys each (exact parity, zero em dashes in ARB, Dart, and docs).
+- Added `apps/mobile/test/f6_flows_test.dart`.
+- Verified: `flutter gen-l10n` exit `0`, `flutter analyze` **`No issues found! (11.8s)`**, `flutter test` **`65/65 All tests passed! (22s)`**.
+
+## 2027-01-01: Entry 86 F5 Generate, Progress, Ready, Download, and Share (P1-17 to P1-22)
+- Added `render_services.dart` (`NotificationPermissionService`, `GallerySaverService` MediaStore Android 10+ interface, `SystemShareService`, `routeForPushPayload`), `render_repository.dart` (generated `RenderApi`/`JobsApi`/`BillingApi`/`AssetsApi`), and `render_controller.dart` (plan-aware defaults, quota 0 disable gate, double-tap `Idempotency-Key` lock, FCM registration trigger, `3s -> 5s -> 8s -> 10s` polling backoff, background pause/resume, offline last-known state, cancel, partial retry, ZIP download, 7-day signed share link copy).
+- Built `GenerateOptionsScreen`, `RenderProgressScreen` (`WidgetsBindingObserver`, safe cached `_renderCtrl` in `dispose`), `ReadyAndShareScreen` (MediaStore note, ZIP button, Wi-Fi hint, 6 share chips, 7-day link copy, reassurance line); wired `/generate/:projectId`, `/progress/:jobId`, `/ready/:jobId` in `router.dart`.
+- Fixed `AppCard` wrapping child in `Material(type: MaterialType.transparency)` for Flutter 3.44 `ListTile` ink splashes.
+- Expanded ARB files (`en`/`hi`/`gu`/`mr`) to `300` keys each (exact parity, zero em dashes in ARB & Dart).
+- Added `render_flow_test.dart` and `render_screens_widget_test.dart`.
+- Verified: `flutter gen-l10n` OK, `flutter analyze` **`No issues found! (15.3s)`**, `flutter test` **`58/58 All tests passed! (14s)`**.
+
+## 2027-01-01: Entry 85 F4 Non-destructive editor and the 7 tools (P1-07 to P1-16)
+- Added `editor_repository.dart` (wraps generated `EditorApi`/`AudioApi`/`PolicyApi`, sends both `expected_edl_version` and `If-Match` ETag, throws `EdlConflictException` on `409`/`412`) and `editor_controller.dart` (EDL JSON round-trip helpers, undo/redo stack, debounced autosave, crash recovery draft, per-tool reset snapshot, Policy Shield never auto-edits text, plan-aware export quality).
+- Built `EditorScreen`, `tool_sheets.dart` (all 7 sheets: `TrimDeadAirSheet`, `JumpCutSheet`, `PunchInSheet`, `SwapClipSheet`, `VoiceoverSheet` with record rationale + TTS confirmation + Face Lock warning, `CaptionsSheet` with Kesar gold + edit text + SRT toggle, `AudioEqSheet` mapping Clear voice/`voiceClarity`, Loud shop/`warm`, Soft music/`natural` + `-14.0 LUFS`), `policy_and_export_sheets.dart` (`PolicyShieldSheet`, plan-aware `ExportQualitySheet`); wired `/editor/:projectId` in `router.dart`.
+- Expanded ARB files (`en`/`hi`/`gu`/`mr`) to `253` keys each (exact parity, zero em dashes in ARB & Dart).
+- Added `edl_editor_controller_test.dart` and `editor_tool_sheets_widget_test.dart` (one widget test per tool sheet x 7 + Policy Shield + Export Quality).
+- Fixed `SuggestionsResponse.items` field name in `editor_repository.dart` and `ProviderScope` key reuse in `ExportQualitySheet` test.
+- Verified: `flutter gen-l10n` OK, `flutter analyze` **`No issues found! (15.3s)`**, `flutter test` **`51/51 All tests passed! (14s)`**.
+
+## 2027-01-01: Entry 84 F3 Import and Record (P1-02 to P1-06), Upload Queue, Polling, Create Project, Storage Hygiene
+- Audited `openapi.json`: noted `GET /v1/assets/{id}` and `rejection_reason` are not yet in spec; implemented polling via generated `GET /v1/assets?kind=source_video&limit=50` every 3 s with capped exponential backoff (`3s, 6s, 12s, 24s`).
+- Added `media_services.dart`, `upload_queue.dart` (explicit transition table, persisted queue & `wifiOnly` toggle, pause/resume/cancel/retry, `BackgroundUploadScheduler` hooks, polling, delete-on-ready & oldest-first byte cache cap), `media_repository.dart` (`EditorApi.postCreateProjectV1ProjectsPost`).
+- Built `ImportVideosScreen`, `RecordVideoScreen`, `UploadQueueScreen`, `CreateProjectScreen`, `EditorStubScreen`, `media_l10n_helpers.dart`; wired routes in `router.dart` and shortcuts in `StudioShellScreen`.
+- Fixed OpenAPI Generator 7.29.0 `_defaults()` `.valueOf('<wire_name>')` bug in 7 generated Dart models (`edl_document`, `audio_track`, `caption_track`, `logout_all_response`, `logout_response`, `output_settings`, `overlay_track`) caught by `CreateProjectScreen` test.
+- Expanded ARB files (`en`/`hi`/`gu`/`mr`) to `184` keys each (exact parity, zero em dashes in ARB & Dart).
+- Added `upload_queue_state_machine_test.dart`, `import_record_project_widget_test.dart`, and opt-in `integration_test/staging_upload_test.dart` (zero hard-coded URLs/secrets; skipped unless `RUN_STAGING_UPLOAD_TEST=true` + `STAGING_*` dart-defines).
+- Verified: `flutter gen-l10n` OK, `flutter analyze` **`No issues found! (27.6s)`**, `flutter test` **`37/37 All tests passed! (9s)`**.
+
+## 2027-01-01: Entry 83 F2 Personal profile, business details, logo, switcher, brand memory, and resumable UploadService
+- Added `draft_store.dart`, `upload_service.dart` (reusable in F3; wraps generated `AssetsApi` `POST /v1/assets/uploads` + `/complete`, bare `Dio` for presigned PUTs with zero API `Authorization` leak, persistent `UploadCheckpoint` per part, exponential backoff, `CancelToken`, broadcast progress stream), `logo_picker.dart` (`LogoPickerService` interface), `onboarding_repository.dart` (generated `OnboardingApi`), and `onboarding_controller.dart` (explicit typed Riverpod providers).
+- Extended `AppTextField` with optional keyboard/focus/counter/readOnly/formatter params; added optional `message` to `MappedApiError`; added `handleProfileUpdated` to `AuthController`; added direct deps `built_collection`, `built_value`, `crypto` (matching existing locked versions).
+- Built `ProfileAndBusinessScreen` (two separate cards, inline validation, keyboard flow, 500-char counter, draft restore), `LogoStepScreen` (gallery/camera via interface, square crop note, progress ring, live brand tint chip preview), `BusinessSwitcherSheet` + header button (per-business memory chips, Add/Edit/Archive + confirm dialog), `BrandMemoryScreen` (tone, caption style, locked `"Never blame customers"` rule); wired routes in `router.dart` and header switcher + memory chips in `StudioShellScreen`.
+- Expanded ARB files (`en`/`hi`/`gu`/`mr`) to `123` keys each (exact parity, zero em dashes in ARB & Dart).
+- Added `upload_resume_test.dart`, `onboarding_form_test.dart`, and `brand_memory_and_switcher_test.dart`.
+- Verified: `flutter pub get` OK, `flutter gen-l10n` OK, `flutter analyze` **`No issues found! (22.7s)`**, `flutter test` **`29/29 All tests passed! (8s)`**.
+
+## 2027-01-01: Entry 82 F1 Intro (5 slides), Phone & OTP sign-in, single-flight refresh, router guard, push stub
+- Added `token_store.dart`, `push_registration.dart` (untriggered until F5), `sms_user_consent.dart` (no SMS permissions), `auth_repository.dart` (generated `reelvani_api`), `auth_controller.dart`, and single-flight 401 refresh lock in `api_client.dart`.
+- Added `IntroScreen` (5 slides, Next/Skip, persisted), `PhoneScreen` (`+91` default), `OtpScreen` (6-digit, paste extraction, SMS User Consent, server resend timer & lockout), `ProfileStubScreen` (F2), `StudioShellScreen` (F6, debug-only Logout & Logout all devices), full router guard, and ARB strings across `en`/`hi`/`gu`/`mr`.
+- Fixed 4 OpenAPI Generator 7.29.0 `const` enum defaults in `packages/dart_client/lib/src/model/{generate_options,instruction_preview_response,output_settings,tailored_for_mark}.dart`.
+- Added `auth_refresh_test.dart` (10 parallel 401 -> 1 refresh, `session_revoked` -> 0 refresh + cleared tokens, persistent `device_id`), `otp_widget_test.dart`, and `intro_widget_test.dart`.
+- Verified: `flutter gen-l10n` OK; `flutter analyze` **`No issues found! (23.0s)`**; `flutter test` **`22/22 All tests passed!`**.
+
+## 2027-01-01: Entry 81 Fixed sentry_flutter + JVM target 17; Android dev debug APK built green
+- Upgraded `sentry_flutter` `^8.11.0` -> `^10.10.0` (fixed `:sentry_flutter:compileDebugKotlin` Kotlin 1.6 error) and aligned Java/Kotlin JVM target to `17` using `kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }` in `apps/mobile/android/app/build.gradle.kts`.
+- Verified: `flutter pub get` OK, `flutter analyze` **`No issues found! (52.6s)`**, `flutter test` **`15/15 All tests passed!`**, `flutter build apk --debug --flavor dev` **`√ Built build\app\outputs\flutter-apk\app-dev-debug.apk`** (`APK_BUILD_EXIT=0`, `174.7s`).
+
 ## 2026-12-31: Entry 79/80 Generated Dart client, ran Flutter analyze/test (15/15), and pushed
 - Committed & pushed scaffold (`6134884`, zero secrets staged).
 - `flutter doctor -v`: Flutter `3.44.5` stable / Dart `3.12.2`; Android SDK `35.0.1` missing `cmdline-tools` + licenses accepted dynamically during Gradle build (NDK `28.2.13676358` + SDK `36` installed).

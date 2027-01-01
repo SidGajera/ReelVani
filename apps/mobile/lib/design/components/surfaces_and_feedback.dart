@@ -107,7 +107,10 @@ class AppCard extends StatelessWidget {
           border: Border.all(color: AppColors.line),
           boxShadow: AppShadows.card,
         ),
-        child: body,
+        child: Material(
+          type: MaterialType.transparency,
+          child: body,
+        ),
       ),
     );
   }
@@ -329,7 +332,7 @@ class ErrorState extends StatelessWidget {
                 onPressed: enabled ? onRetry : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.surface,
+                  foregroundColor: AppColors.ink,
                 ),
                 child: Text(retryLabel),
               ),

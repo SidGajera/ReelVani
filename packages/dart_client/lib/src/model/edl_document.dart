@@ -50,7 +50,7 @@ abstract class EdlDocument implements Built<EdlDocument, EdlDocumentBuilder> {
 
   @BuiltValueHook(initializeBuilder: true)
   static void _defaults(EdlDocumentBuilder b) => b
-      ..schemaVersion = EdlDocumentSchemaVersionEnum.valueOf('1.0');
+      ..schemaVersion = EdlDocumentSchemaVersionEnum.n1period0;
 
   @BuiltValueSerializer(custom: true)
   static Serializer<EdlDocument> get serializer => _$EdlDocumentSerializer();

@@ -42,8 +42,8 @@ abstract class OutputSettings implements Built<OutputSettings, OutputSettingsBui
 
   @BuiltValueHook(initializeBuilder: true)
   static void _defaults(OutputSettingsBuilder b) => b
-      ..aspectRatio = OutputSettingsAspectRatioEnum.valueOf('9:16')
-      ..fps = OutputSettingsFpsEnum.valueOf(OutputSettingsFpsEnum.number30)
+      ..aspectRatio = OutputSettingsAspectRatioEnum.n9colon16
+      ..fps = OutputSettingsFpsEnum.number30
       ..height = 1920
       ..watermarkFree = false
       ..width = 1080;

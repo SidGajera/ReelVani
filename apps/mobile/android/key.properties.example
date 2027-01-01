@@ -1,0 +1,9 @@
+# Copy this file to apps/mobile/android/key.properties (gitignored).
+# Keep the keystore file OUTSIDE the git repository, e.g.:
+#   Windows: C:\Users\<you>\reelvani-secrets\reelvani-upload.jks
+#   Linux/macOS: ~/.reelvani-secrets/reelvani-upload.jks
+# NEVER commit key.properties or any .jks/.keystore file to git.
+storeFile=PATH_OUTSIDE_REPO/reelvani-upload.jks
+storePassword=REPLACE_WITH_STORE_PASSWORD
+keyAlias=reelvani-upload
+keyPassword=REPLACE_WITH_KEY_PASSWORD

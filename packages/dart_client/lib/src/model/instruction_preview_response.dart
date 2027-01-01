@@ -39,7 +39,7 @@ abstract class InstructionPreviewResponse implements Built<InstructionPreviewRes
   @BuiltValueHook(initializeBuilder: true)
   static void _defaults(InstructionPreviewResponseBuilder b) => b
       ..degraded = false
-      ..requiresApproval = InstructionPreviewResponseRequiresApprovalEnum.valueOf(true);
+      ..requiresApproval = InstructionPreviewResponseRequiresApprovalEnum.true_;
 
   @BuiltValueSerializer(custom: true)
   static Serializer<InstructionPreviewResponse> get serializer => _$InstructionPreviewResponseSerializer();

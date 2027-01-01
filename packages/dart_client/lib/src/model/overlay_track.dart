@@ -34,7 +34,7 @@ abstract class OverlayTrack implements Built<OverlayTrack, OverlayTrackBuilder> 
 
   @BuiltValueHook(initializeBuilder: true)
   static void _defaults(OverlayTrackBuilder b) => b
-      ..logoPosition = OverlayTrackLogoPositionEnum.valueOf('top_right');
+      ..logoPosition = OverlayTrackLogoPositionEnum.topRight;
 
   @BuiltValueSerializer(custom: true)
   static Serializer<OverlayTrack> get serializer => _$OverlayTrackSerializer();

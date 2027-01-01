@@ -19,10 +19,13 @@ dependencies:
   json_annotation: ^4.9.0
   flutter_secure_storage: ^9.2.2
   firebase_messaging: ^15.1.5
-  sentry_flutter: ^8.11.0
+  sentry_flutter: ^10.10.0
   intl: ^0.20.2
   url_launcher: ^6.3.1
   uuid: ^4.5.1
+  built_collection: ^5.1.2
+  built_value: ^8.13.1
+  crypto: ^3.0.8
   # Generated OpenAPI client (never hand-write API models).
   reelvani_api:
     path: ../../packages/dart_client

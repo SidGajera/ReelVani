@@ -1631,6 +1631,17 @@
             "title": "Project Id",
             "type": "string"
           },
+          "queue_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Message"
+          },
           "queue_position": {
             "anyOf": [
               {
@@ -9510,6 +9521,78 @@
           }
         },
         "summary": "Create an idempotent background job (double tap returns existing job)",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/v1/jobs/active": {
+      "get": {
+        "operationId": "list_active_jobs_v1_jobs_active_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Business-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Business-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "items": {
+                      "$ref": "#/components/schemas/JobResponse"
+                    },
+                    "type": "array"
+                  },
+                  "title": "Response List Active Jobs V1 Jobs Active Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List the active business's running and queued jobs for mobile resync on app open",
         "tags": [
           "jobs"
         ]

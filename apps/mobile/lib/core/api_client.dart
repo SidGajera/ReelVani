@@ -1,30 +1,36 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
 import 'config.dart';
 import 'error_mapper.dart';
+import 'token_store.dart';
 
 typedef ForceUpdateCallback = void Function(String? updateUrl, String? message);
+typedef SessionExpiredCallback = void Function();
+typedef Api5xxCallback = void Function(int statusCode, String path, String requestId);
+typedef RefreshTokensFn = Future<({String accessToken, String refreshToken})?> Function(
+  String refreshToken,
+);
 
-const _kAccessTokenKey = 'rv_access_token';
-const _kActiveBusinessIdKey = 'rv_active_business_id';
-
-/// Generates an idempotency key for mutating POST endpoints (/projects, /generate, /tickets, etc.).
+/// Generates an idempotency key for mutating POST endpoints.
 String newIdempotencyKey() => const Uuid().v4();
 
-/// Shared Dio API client enforcing headers, GET-only backoff retries, error mapping, and 426 gate.
+/// Shared Dio API client enforcing headers, single-flight 401 refresh lock (never loops),
+/// GET-only exponential backoff retries, error mapping, and 426 ForceUpdate gate.
 /// Never logs tokens, OTP codes, or phone numbers.
 class ApiClient {
   ApiClient({
     required String baseUrl,
     required this.appVersion,
     required this.localeCode,
-    FlutterSecureStorage? secureStorage,
+    TokenStore? tokenStore,
     HttpClientAdapter? httpClientAdapter,
     this.onForceUpdate,
+    this.onSessionExpired,
+    this.onApi5xx,
+    this.refreshTokensFn,
     this.maxGetRetries = 2,
-  })  : _storage = secureStorage ?? const FlutterSecureStorage(),
+  })  : _tokenStore = tokenStore ?? TokenStore(),
         dio = Dio(
           BaseOptions(
             baseUrl: baseUrl,
@@ -39,11 +45,14 @@ class ApiClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final token = await _storage.read(key: _kAccessTokenKey);
-          final businessId = await _storage.read(key: _kActiveBusinessIdKey);
-          if (token != null && token.isNotEmpty) {
-            options.headers['Authorization'] = 'Bearer $token';
+          final isRefresh = options.path.contains('/auth/refresh');
+          if (!isRefresh && !options.headers.containsKey('Authorization')) {
+            final token = await _tokenStore.readAccessToken();
+            if (token != null && token.isNotEmpty) {
+              options.headers['Authorization'] = 'Bearer $token';
+            }
           }
+          final businessId = await _tokenStore.readActiveBusinessId();
           if (businessId != null && businessId.isNotEmpty) {
             options.headers['X-Business-Id'] = businessId;
           }
@@ -53,24 +62,64 @@ class ApiClient {
           handler.next(options);
         },
         onError: (err, handler) async {
-          if (err.response?.statusCode == 426) {
-            String? msg;
-            String? url;
-            final data = err.response?.data;
-            if (data is Map<String, dynamic>) {
-              msg = data['message'] as String?;
-              url = data['update_url'] as String?;
-            }
+          final status = err.response?.statusCode;
+          final data = err.response?.data;
+          final errorCode = data is Map<String, dynamic> ? data['code'] as String? : null;
+
+          if (status == 426) {
+            final msg = data is Map<String, dynamic> ? data['message'] as String? : null;
+            final url = data is Map<String, dynamic> ? data['update_url'] as String? : null;
             onForceUpdate?.call(url, msg);
             handler.next(err);
             return;
           }
 
-          // Retry with exponential backoff ONLY for idempotent GET requests.
           final req = err.requestOptions;
+          if (status != null && status >= 500) {
+            final rid = err.response?.headers.value('x-request-id') ??
+                (req.headers['X-Request-ID']?.toString() ?? '-');
+            onApi5xx?.call(status, req.path, rid);
+          }
+          final isAuthEndpoint = req.path.contains('/auth/refresh') ||
+              req.path.contains('/auth/otp/');
+          final alreadyRetried = req.extra['auth_retried'] == true;
+
+          // Handle 401 with single-flight refresh lock; NEVER loop.
+          if (status == 401 && !isAuthEndpoint) {
+            if (errorCode == 'session_revoked' || alreadyRetried || refreshTokensFn == null) {
+              await _tokenStore.clearTokens();
+              onSessionExpired?.call();
+              handler.next(err);
+              return;
+            }
+
+            final newAccessToken = await _singleFlightRefresh();
+            if (newAccessToken == null || newAccessToken.isEmpty) {
+              await _tokenStore.clearTokens();
+              onSessionExpired?.call();
+              handler.next(err);
+              return;
+            }
+
+            req.extra['auth_retried'] = true;
+            req.headers['Authorization'] = 'Bearer $newAccessToken';
+            try {
+              final replayed = await dio.fetch<dynamic>(req);
+              handler.resolve(replayed);
+              return;
+            } on DioException catch (replayErr) {
+              if (replayErr.response?.statusCode == 401) {
+                await _tokenStore.clearTokens();
+                onSessionExpired?.call();
+              }
+              handler.next(replayErr);
+              return;
+            }
+          }
+
+          // Retry with exponential backoff ONLY for idempotent GET requests (non-401/426).
           final isGet = req.method.toUpperCase() == 'GET';
           final attempt = (req.extra['retry_attempt'] as int?) ?? 0;
-          final status = err.response?.statusCode;
           final retryableStatus = status == null || status >= 500 || status == 429;
           if (isGet && retryableStatus && attempt < maxGetRetries) {
             final delayMs = 200 * (1 << attempt);
@@ -94,19 +143,64 @@ class ApiClient {
   final Dio dio;
   final String appVersion;
   final String localeCode;
-  final FlutterSecureStorage _storage;
+  final TokenStore _tokenStore;
   final ForceUpdateCallback? onForceUpdate;
+  final SessionExpiredCallback? onSessionExpired;
+  final Api5xxCallback? onApi5xx;
+  final RefreshTokensFn? refreshTokensFn;
   final int maxGetRetries;
+
+  Completer<String?>? _refreshCompleter;
+
+  Future<String?> _singleFlightRefresh() async {
+    final inFlight = _refreshCompleter;
+    if (inFlight != null) {
+      return inFlight.future;
+    }
+    final completer = Completer<String?>();
+    _refreshCompleter = completer;
+    try {
+      final refreshToken = await _tokenStore.readRefreshToken();
+      if (refreshToken == null || refreshToken.isEmpty || refreshTokensFn == null) {
+        completer.complete(null);
+        return null;
+      }
+      final pair = await refreshTokensFn!(refreshToken);
+      if (pair == null) {
+        completer.complete(null);
+        return null;
+      }
+      await _tokenStore.saveTokens(
+        accessToken: pair.accessToken,
+        refreshToken: pair.refreshToken,
+      );
+      completer.complete(pair.accessToken);
+      return pair.accessToken;
+    } catch (_) {
+      completer.complete(null);
+      return null;
+    } finally {
+      _refreshCompleter = null;
+    }
+  }
 
   static ApiClient fromConfig({
     required String localeCode,
+    TokenStore? tokenStore,
     ForceUpdateCallback? onForceUpdate,
+    SessionExpiredCallback? onSessionExpired,
+    Api5xxCallback? onApi5xx,
+    RefreshTokensFn? refreshTokensFn,
   }) {
     return ApiClient(
       baseUrl: AppConfig.apiBaseUrl,
       appVersion: AppConfig.appVersion,
       localeCode: localeCode,
+      tokenStore: tokenStore,
       onForceUpdate: onForceUpdate,
+      onSessionExpired: onSessionExpired,
+      onApi5xx: onApi5xx,
+      refreshTokensFn: refreshTokensFn,
     );
   }
 

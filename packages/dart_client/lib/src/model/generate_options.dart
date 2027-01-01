@@ -58,7 +58,7 @@ abstract class GenerateOptions implements Built<GenerateOptions, GenerateOptions
       ..hindiVersion = false
       ..hookVariants = false
       ..mp3 = false
-      ..reel916 = GenerateOptionsReel916Enum.valueOf(true)
+      ..reel916 = GenerateOptionsReel916Enum.true_
       ..square11 = false
       ..srt = false;
 

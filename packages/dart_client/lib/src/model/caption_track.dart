@@ -41,7 +41,7 @@ abstract class CaptionTrack implements Built<CaptionTrack, CaptionTrackBuilder> 
   static void _defaults(CaptionTrackBuilder b) => b
       ..highlightHex = '#059669'
       ..language = CaptionTrackLanguageEnum.valueOf('gu')
-      ..stylePreset = CaptionTrackStylePresetEnum.valueOf('clean_bottom');
+      ..stylePreset = CaptionTrackStylePresetEnum.cleanBottom;
 
   @BuiltValueSerializer(custom: true)
   static Serializer<CaptionTrack> get serializer => _$CaptionTrackSerializer();

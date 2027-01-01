@@ -165,6 +165,51 @@ jobs:
       - run: flutter test
       - run: flutter build apk --debug --flavor dev --dart-define=APP_FLAVOR=dev --dart-define=API_BASE_URL=https://api-staging.example.com
 
+  mobile-release-aab:
+    if: github.event_name == 'workflow_dispatch'
+    needs: mobile
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/mobile } }
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: "stable" }
+      - uses: actions/setup-java@v4
+        with: { distribution: "temurin", java-version: "17" }
+      - name: check signing secrets configured
+        if: env.HAS_KEYSTORE != 'true'
+        run: echo "Skipping signed AAB build because ANDROID_KEYSTORE_BASE64 secret is not set."
+      - name: decode keystore and build signed prod AAB with CI versionCode bump
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PROD_API_BASE_URL: ${{ secrets.PROD_API_BASE_URL }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          VERSION_CODE_OFFSET: "100"
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > /tmp/reelvani-upload.jks
+          export KEYSTORE_PATH=/tmp/reelvani-upload.jks
+          export VERSION_CODE="$((VERSION_CODE_OFFSET + GITHUB_RUN_NUMBER))"
+          flutter pub get
+          flutter gen-l10n
+          flutter build appbundle --release --flavor prod \
+            --build-number="$VERSION_CODE" \
+            --dart-define=APP_FLAVOR=prod \
+            --dart-define=API_BASE_URL="$PROD_API_BASE_URL" \
+            --dart-define=SENTRY_DSN="$SENTRY_DSN"
+          rm -f /tmp/reelvani-upload.jks
+      - name: upload AAB artifact
+        if: env.HAS_KEYSTORE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reelvani-prod-release-aab
+          path: apps/mobile/build/app/outputs/bundle/prodRelease/app-prod-release.aab
+          retention-days: 14
+
   nightly-restore-verify:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

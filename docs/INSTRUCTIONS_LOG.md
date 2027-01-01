@@ -718,6 +718,7 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   > 8. CI: flutter analyze, flutter test, build apk --debug, and a check that the Dart client is up to date.
   >
   > Tests: a widget test per component, golden tests for two screens, a test that a 426 response shows the update screen.
+
 - **Actions taken**:
   - Split uncommitted verified work (Step 1 scaffold audit, OpenAPI contracts, worker framework, Step 1b PostgreSQL 16+ migration, Prompt 2 Phase 1 schema/baseline migration/RLS tests, and docs/logs including `docs/BUILD_PLAYBOOK.md`) into 5 small conventional commits and pushed to `origin/main`.
   - Confirmed `.env` is gitignored and not tracked/staged, and `apps/web/AGENTS.md` is not staged.
@@ -929,6 +930,7 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   > 8. CI: flutter analyze, flutter test, build apk --debug, and a check that the Dart client is up to date.
   >
   > Tests: a widget test per component, golden tests for two screens, a test that a 426 response shows the update screen.
+
 - **Actions taken**:
   - Committed `AGENTS.md` production readiness rule, CI `no-sqlite` docstring fix, Steps 3, 4, 5, 6, and 6b, OpenAPI contracts (`30 paths`), `docs/PRODUCTION_READINESS.md`, `docs/BUILD_PLAYBOOK.md`, and tracking docs in clean conventional commits and pushed to `origin/main`.
   - Confirmed `.env` and `apps/web/AGENTS.md` are NOT staged or tracked.
@@ -1207,7 +1209,8 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   > 7. Write apps/mobile/AGENTS.md with these rules and tell me to commit it: use only the generated client; no business logic in widgets; every screen handles loading, empty, error and offline; copy greets by name in a concierge tone; the Tailored for mark shows only in preview frames and never in exported video; never log tokens or phone numbers; no secrets in the app; strings only from ARB files; run flutter analyze and flutter test before saying done.
   > 8. CI: flutter analyze, flutter test, build apk --debug, and a check that the Dart client is up to date.
   >
-  > Tests: a widget test per component, golden tests for two screens, a test that a 426 response shows the update screen. 
+  > Tests: a widget test per component, golden tests for two screens, a test that a 426 response shows the update screen.
+ 
 - **Actions taken**:
   - Verified `git status`, `git check-ignore -v .env` (ignored), `scripts/check_env_names.py` (`ok`), and scanned diff for secrets (clean).
   - Committed all verified changes from Entries 53 to 60 in conventional commits on `wip/uncommitted-work` and pushed to `origin/wip/uncommitted-work`.
@@ -1330,6 +1333,7 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   > 8. CI: flutter analyze, flutter test, build apk --debug, and a check that the Dart client is up to date.
   >
   > Tests: a widget test per component, golden tests for two screens, a test that a 426 response shows the update screen.
+
 - **Actions taken**:
   - Verified `.env` ignored, `scripts/check_env_names.py` (`ok`), and secret pattern scan (clean).
   - Committed all verified changes in 4 conventional commits on `wip/uncommitted-work` and pushed to `origin/wip/uncommitted-work`.
@@ -1424,6 +1428,47 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
 - **Status**: Done
 - **Instruction (verbatim)**:
   > Push
+
+### Entry 81: Re-sent Flutter scaffold prompt; close final APK build failure (sentry_flutter Kotlin 2.x)
+- **Date**: `2027-01-01 09:43:57 +0530`
+- **Status**: Done (100% green: `flutter analyze`, `flutter test` 15/15, and `app-dev-debug.apk` built exit `0`)
+- **Verification**: `flutter pub get` (`sentry_flutter 10.10.0`), `flutter analyze` `No issues found! (52.6s)`, `flutter test` `15/15 All tests passed!`, `flutter build apk --debug --flavor dev` `√ Built build\app\outputs\flutter-apk\app-dev-debug.apk` (`APK_BUILD_EXIT=0`, `174.7s`).
+
+### Entry 82: F1 Intro (5 slides), Phone & OTP sign-in, single-flight refresh, router guard, push stub, debug menu
+- **Date**: `2027-01-01 09:56:37 +0530`
+- **Status**: Done (`flutter gen-l10n` OK, `flutter analyze` clean, `flutter test` `22/22` passed)
+- **Verification**: `flutter analyze` `No issues found! (23.0s)`, `flutter test` `22/22 All tests passed!` (incl. 10 parallel 401 -> 1 refresh, `session_revoked`, OTP widget, intro widget, component kit, 426 ForceUpdate, goldens).
+
+### Entry 83: F2 Personal profile, business details, logo, business switcher, brand memory, and resumable UploadService
+- **Date**: `2027-01-01 09:57:59 +0530`
+- **Status**: Done (`flutter pub get`, `flutter gen-l10n`, `flutter analyze` clean, `flutter test` `29/29` passed, ARB `123` keys x 4 locales parity + zero em dashes)
+- **Verification**: `flutter analyze` `No issues found! (22.7s)`; `flutter test` `29/29 All tests passed! (8s)` (incl. upload resume from part 2 after simulated app kill with part 1 NOT re-uploaded, upload cancel, inline validation, draft restore after rebuild, locked `"Never blame customers"` rule preserved as `locked=true`, per-business memory chips in switcher, logo upload returning `#C2410C` tint chip preview); ARB parity `123` keys across `en`/`hi`/`gu`/`mr`; zero em dashes in ARB and Dart.
+- **Instruction (verbatim)**:
+  > Build the personal profile, business details, logo, business switcher and brand memory from designs P1-01 and P1-01b.
+  >
+  > - Two separate sections. Personal: first name, last name, email, verified mobile. Business: name, category chips, language, city, address lines, pincode, business mobile, description (max 500, with counter). Inline validation, right keyboard types, next-field flow. Save drafts locally so a killed app does not lose input.
+  > - UploadService (shared, reused in F3): resumable multipart upload using the presigned part URLs from POST /v1/uploads. Persist upload state locally so a killed app or lost network resumes from the last good part. Exponential backoff, cancel, progress stream. Works for the small logo and for large videos. Unit tests with a fake server for resume.
+  > - Logo: pick from gallery or camera, square crop, upload, show the brand tint returned by the API as a chip preview.
+  > - Business switcher in the header (bottom sheet), Add business, Edit business, Archive business. Each business shows its own memory chips.
+  > - Brand memory screen: tone, caption style, and the locked rule "Never blame customers" shown as locked.
+  > - Greet by name on every screen of this flow.
+  >
+  > Tests: form validation, draft restore, upload resume after a simulated kill.
+- **Instruction (verbatim)**:
+  > Build the intro and sign-in flow from the design boards.
+  >
+  > - 5 intro slides (swipe, Next, Skip). Show them once, remember it.
+  > - Phone number screen (+91 default, validation) and OTP screen (6 digits, SMS User Consent autofill with no SMS read permission, resend timer from the server, lockout message from the server, paste support, submit only at 6 digits).
+  > - Use the generated client for POST /v1/auth/otp/request, /verify, /refresh and /logout.
+  > - Create a device_id UUID on first run, keep it in secure storage and send it on login.
+  > - TokenStore in secure storage. dio interceptor attaches the access token. On 401, refresh once using a single-flight lock so parallel requests share one refresh. If refresh fails or the code is session_revoked, clear tokens and go to sign in. Never loop.
+  > - Router guard: signed out goes to intro or sign in; signed in with no profile goes to the profile (F2); otherwise to Your Studio (a placeholder until F6).
+  > - Prepare, but do not yet trigger, the push token registration (the permission is asked in F5).
+  > - A debug-only menu with Logout and Logout all devices.
+  >
+  > Tests: 10 parallel 401 responses cause exactly 1 refresh; revoked session test; OTP widget tests.
+- **Instruction (verbatim)**:
+  > Re-sent Flutter customer app prompt (already built and pushed in `6134884` + `89642b8`; closing the one remaining item: upgrading `sentry_flutter` so `flutter build apk --debug --flavor dev` succeeds).
 - **Instruction (verbatim)**:
   > Do not start F1. First commit the current work on wip/uncommitted-work and push, after checking that no secrets are staged.
   > Flutter and Android Studio are now installed. Run flutter doctor, install openapi-generator-cli, run flutter create --platforms=android . without losing our files, generate the Dart client, then run flutter gen-l10n, flutter analyze, flutter test and flutter build apk --debug --flavor dev. Fix failures only. Report each command's real output.
@@ -1440,6 +1485,7 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   > 8. CI: flutter analyze, flutter test, build apk --debug, and a check that the Dart client is up to date.
   >
   > Tests: a widget test per component, golden tests for two screens, a test that a 426 response shows the update screen.
+
 - **Instruction (verbatim)**:
   > Build the public marketing website in apps/web (Next.js App Router).
   >
@@ -1487,3 +1533,696 @@ Never delete old entries. Never record secrets, tokens, or personal data. No em 
   > 9. Monitoring: external uptime check on /health, node_exporter or netdata, alerts for disk over 70 percent, RAM over 85 percent, load over CPU count for 10 minutes, failed systemd units, dead-letter queue above zero, backup older than 26 hours.
   > 10. docs/RUNBOOK.md: deploy, rollback, restore a backup on a second machine, resize the VPS, drain workers, handle a stuck queue, full-disk emergency steps, rotate secrets (including AI keys).
   > 11. docs/COST.md: monthly cost now (VPS intro and renewal price, domain, SMS, AI APIs, offsite storage) and the point at which each part moves out.
+
+
+### Entry 84: F3 Import and Record (P1-02 to P1-06), Upload Queue, Polling, Create Project, and Storage Hygiene
+- **Date**: `2027-01-01 09:58:27 +0530`
+- **Status**: Done (`flutter gen-l10n`, `flutter analyze` clean, `flutter test` `37/37` passed, ARB `184` keys x 4 locales parity + zero em dashes; opt-in staging integration test added, not run live without staging credentials)
+- **Verification**: `flutter analyze` `No issues found! (27.6s)`; `flutter test` `37/37 All tests passed! (9s)`; fixed 7 OpenAPI Generator 7.29.0 enum default bugs in `packages/dart_client/lib/src/model/`; ARB parity `184` keys across `en`/`hi`/`gu`/`mr`; zero em dashes in ARB, Dart, and docs.
+- **Instruction (verbatim)**:
+  > Build Import and Record from designs P1-02 to P1-06.
+  >
+  > - Import: pick one or many videos from the gallery, show duration and size, reject on the device when over the plan limit or not a video (the server verifies again). No compression on the device in the pilot.
+  > - Record: in-app camera, portrait, timer, flip, flash, permission rationale screens, safe saving to app storage.
+  > - Upload queue screen: every upload with progress, pause, resume, cancel, retry, and a Wi-Fi only toggle. Uploads survive an app kill (WorkManager or a foreground service for large files, with a persistent notification while uploading).
+  > - Asset states from the API: uploading, verifying, ready, rejected with the reason copy (not a video, too long, corrupted, unsupported). Poll GET /v1/assets/{id} every 3 s with backoff until ready or rejected.
+  > - Create a project from ready assets, reorder clips, name the project, go to the editor (F4).
+  > - Storage hygiene: delete local temp copies after success and cap the local cache.
+  >
+  > Tests: queue state machine tests, and an integration test that uploads a 5 s clip to the staging server.
+
+
+### Entry 85: F4 Non-destructive editor and the 7 tools (P1-07 to P1-16)
+- **Date**: `2027-01-01 10:23:37 +0530`
+- **Status**: Done (`flutter gen-l10n`, `flutter analyze` clean, `flutter test` `51/51` passed, ARB `253` keys x 4 locales parity + zero em dashes)
+- **Verification**: `flutter analyze` `No issues found! (15.3s)`; `flutter test` `51/51 All tests passed! (14s)` (EDL round-trip, undo/redo, 409 & 412 conflict preservation, crash recovery, Policy Shield non-mutation, all 7 tool sheets, PolicyShieldSheet, plan-aware ExportQualitySheet); ARB parity `253` keys across `en`/`hi`/`gu`/`mr`; zero em dashes in ARB, Dart, and docs.
+- **Instruction (verbatim)**:
+  > Build the editor and the 7 tools from designs P1-07 to P1-16.
+  >
+  > Decision: all processing is on the server for the pilot. The app edits an EDL (the JSON from Prompt 7) and shows a server-made low-resolution preview. No FFmpeg on the device.
+  >
+  > - Editor screen: preview player, a timeline strip with thumbnails from the API, scrub, play and pause, undo and redo (local stack, synced to the server EDL with PUT and ETag so two devices can never overwrite each other silently).
+  > - Run analyze after import and show suggestions as cards with Apply and Dismiss. The 7 tools: Trim dead air, Jump cut, Punch-in, Swap clip, Voiceover, Captions, Audio EQ. Each has its own sheet with the options from the design, a before and after toggle on the preview, and Reset.
+  > - Voiceover: record in the app (permission rationale) or choose a TTS voice. Show Face Lock warnings from the API.
+  > - Captions: language, style presets, edit text per line, SRT export toggle.
+  > - Audio EQ: presets (Clear voice, Loud shop, Soft music) and the loudness target from the API.
+  > - Policy Shield: show blocked or risky claims with fix suggestions from the API (hook fix). Never change the text automatically.
+  > - Autosave every change and show a Saved state. Recover after a crash.
+  > - Export quality sheet from the design, plan aware.
+  >
+  > Tests: EDL round trip, undo and redo, a 409 or 412 conflict test, one widget test per tool sheet.
+
+
+### Entry 86: F5 Generate, Progress, Ready, Download, and Share (P1-17 to P1-22)
+- **Date**: `2027-01-01 10:24:14 +0530`
+- **Status**: Done (`flutter gen-l10n`, `flutter analyze` clean, `flutter test` `58/58` passed, ARB `300` keys x 4 locales parity + zero em dashes)
+- **Verification**: `flutter analyze` `No issues found! (15.3s)`; `flutter test` `58/58 All tests passed! (14s)` (backoff, double-tap idempotency, quota 0, Studio defaults, notification registration, offline state preservation, partial retry -> done, 7-day share link, push routing, Generate/Progress/Ready widget tests); fixed `AppCard` transparent `Material` wrapper; ARB parity `300` keys across `en`/`hi`/`gu`/`mr`; zero em dashes in ARB, Dart, and docs.
+- **Instruction (verbatim)**:
+  > Build Generate, Progress, Ready, Download and Share from designs P1-17 to P1-22.
+  >
+  > - Generate options: output checkboxes, plan-aware defaults, quota left from the API, a disabled state with a clear message when quota is 0. Send an Idempotency-Key so a double tap makes one job.
+  > - Ask for notification permission here with a plain reason, then register the push token.
+  > - Progress: ring, stage checklist, per-output bars, Keep editing while it renders, cancel dialog. Poll every 3 s with backoff up to 10 s. Stop polling in the background. A push opens the right project. Handle partial success and failure with Retry.
+  > - Ready: preview and per-file download. Download to app storage, then save to the phone gallery with MediaStore (no storage permission on Android 10 and above). ZIP download for sets. Show the size and a Wi-Fi hint.
+  > - Share: the system share sheet with the file for WhatsApp, Instagram, Facebook, YouTube, LinkedIn and Telegram. Copy link uses the 7 day signed short link from the API. Nothing posts automatically. Show: Nothing posts without your approval. Easy undo anytime.
+  > - Offline: if the network drops during progress, show the last known state and resume.
+  >
+  > Tests: progress state machine, double tap idempotency, partial success.
+
+
+### Entry 87: F6 Your Studio, gallery and folders, plans, Help, and Account (P1-23 to P1-25c)
+- **Date**: `2027-01-01 10:24:16 +0530`
+- **Status**: Done (`flutter gen-l10n`, `flutter analyze` clean, `flutter test` `65/65` passed, ARB `351` keys x 4 locales parity + zero em dashes)
+- **Verification**: `flutter gen-l10n` exit `0`; `flutter analyze` `No issues found! (11.8s)`; `flutter test` `65/65 All tests passed! (22s)` (deletion flow OTP + `DELETE /v1/me` + cleared tokens + grace period, ticket create max 3 attachments via `UploadService`, Gallery ETag `If-None-Match` + `304` + rename/move/search/delete-with-undo, `LocaleController` `en -> hi -> gu -> mr` persistence + immediate widget switch, Your Studio greeting/continue editing/recent videos, PlansScreen billing-OFF + Talk to us); ARB parity `351` keys across `en`/`hi`/`gu`/`mr`; zero em dashes across `apps/mobile/{lib,test}` and docs.
+- **Instruction (verbatim)**:
+  > Build Your Studio, gallery and folders, plans, Help and account from designs P1-23 to P1-25c.
+  >
+  > - Your Studio: greeting by name, memory chips, recent videos, continue editing, an empty state for new users.
+  > - Gallery and folders: cursor pagination and ETag caching, rename, move to folder, delete with undo, search.
+  > - Plans: current plan, usage this month, limits and the watermark rule. Billing is OFF in the pilot, so no payment screens. Upgrade buttons open a Talk to us form that creates a ticket. Keep plan and subscription UI provider neutral.
+  > - Help: FAQ, create ticket (category, message, up to 3 attachments through UploadService), ticket list, thread with replies, status chips. Internal notes never appear.
+  > - Account: edit profile, business switcher, notification settings, language switch (en, hi, gu, mr) applied immediately, active devices (list and revoke), Logout, and Delete account inside the app (OTP re-confirm, grace period explained, calls DELETE /v1/me).
+  > - Privacy and Terms open the website pages in an in-app browser.
+  >
+  > Tests: deletion flow, ticket create, language switch.
+
+
+### Entry 88: Play Store internal and closed testing readiness
+- **Date**: `2027-01-01 10:24:28 +0530`
+- **Status**: Done (code, signing, manifest, telemetry, accessibility, AAB build, and docs complete; pending external/hardware items: real upload keystore, staging/prod URLs, and 2 physical Android devices)
+- **Verification**: `flutter analyze` `No issues found!`; `flutter test` `69/69 All tests passed!` (incl. `ForceUpdateScreen` golden updated for AA contrast, Sentry PII redaction, hashed user ID, 200% text-scale overflow across Studio/Gallery/Plans/Account); `python scripts/check_env_names.py` `ok`; `CI_YAML: VALID`; `EM_DASH_BAD: []`; `bundleProdRelease` with temp PKCS12 keystore `AAB_BUILD_EXIT=0`, `AAB_SIZE_MB=57.21` (`59,992,226` bytes), `TEMP_KEYSTORE_DELETED=True`; merged `prodRelease` manifest verified (`INTERNET`, `CAMERA`, `RECORD_AUDIO`, `POST_NOTIFICATIONS` + standard Play Services/Firebase/AndroidX; `allowBackup="false"`, `usesCleartextTraffic="false"`). Blocked external steps: `STAGING_API_URL`, `PROD_API_URL`, `KEYSTORE_PATH`, and physical `adb` devices not present locally.
+- **Instruction (verbatim)**:
+  > Make the Android app ready for Play Store internal and closed testing. Fix and configure only.
+  >
+  > 1. Release signing with a keystore kept outside the repo. Build an AAB. versionCode bumps in CI. Tell me exactly what to back up and where. Never print keystore passwords.
+  > 2. Permissions audit: only camera, microphone, notifications and media access that we use, each with an in-app rationale. Remove everything else.
+  > 3. Crash and error reporting with a hashed user id. No phone numbers or tokens in logs. Check ANR and startup time.
+  > 4. Performance: cold start, gallery scroll jank, memory during upload, AAB size budget. Test on a low-end device (2 GB RAM) and a mid-range one.
+  > 5. Accessibility: TalkBack labels on every control, AA contrast, text scale 200 percent.
+  > 6. Test the forced update end to end against the staging API.
+  > 7. Create docs/PLAY_STORE_CHECKLIST.md: data safety answers from the real data we collect, privacy policy URL, account deletion URL (website /delete-account), content rating answers, target audience, ads declaration, category, a screenshots list taken from the real app, short and long descriptions in English first. Do not invent claims or user numbers.
+  > 8. Create docs/MANUAL_TEST.md covering every screen on a real device, and run scripts/smoke_full_flow.py against the production URL.
+
+
+### Entry 89: Senior production-readiness audit (docs/PRODUCTION_READINESS.md)
+- **Date**: `2027-01-01 11:05:15 +0530`
+- **Status**: Done (12 atomic commits: audit report + 11 code-fixable P0 fixes + 20-parallel Free quota test; external/ops launch blockers documented)
+- **Verification**: `ruff`, `mypy`, `pytest` green on all touched API modules (`test_db_retry.py`, `test_backpressure.py`, `test_quota_concurrency.py` `7 passed`; `test_config.py`, `test_marketing_waitlist.py`, `test_admin_panel_and_tickets.py`, `test_ai_gateway.py` green), `py_compile` OK on worker files, `YAMLS_VALID`, `MOCK_SEED_HITS: []`.
+- **Instruction (verbatim)**:
+  > You are a senior reviewer. Audit this repo against docs/PRODUCTION_READINESS.md (copy of the map). Do not rewrite working code. For each P0 and P1 row give: PASS, FAIL or NOT BUILT, the file or test that proves it, and the smallest fix. Then fix only FAIL items marked P0, one commit each.
+  >
+  > Check these specifically:
+  > 1. Quota reservation is atomic: 20 parallel Generate calls from a Free user create at most the plan limit. Show the test.
+  > 2. Deadlock and serialization failures are retried with backoff on counters and quota writes.
+  > 3. Workers: SIGTERM finishes or requeues the job, systemd MemoryMax and CPUQuota set, ffmpeg thread cap, per-job timeout, temp files cleaned, runs as an unprivileged user.
+  > 4. Backpressure: one active render per user, per-user queue cap, global queue cap, friendly queue position message.
+  > 5. Admin login: Argon2id, 2-step, HttpOnly Secure SameSite=Strict cookie, CSRF token on every write, separate DATABASE_URL_ADMIN pool.
+  > 6. Security headers: CSP, HSTS, X-Content-Type-Options, frame-ancestors, referrer policy. CORS allows only our origins.
+  > 7. Sessions: refresh token rotation, revoke on suspend, revoke on account deletion.
+  > 8. CI: pip-audit, npm audit, gitleaks, dependency updates, migration check, bundle budget (landing first load JS 200 KB gzipped).
+  > 9. Request id travels API to queue to worker to AI call to logs, and is stored on tickets.
+  > 10. Account deletion and data export work end to end, with a grace period. Audit and invoice rows are kept as the law requires.
+  > 11. Post-deploy smoke script: sign in with a test number, upload a tiny clip, generate 5 seconds, download. Exit code fails the deploy.
+  > 12. No mock or seed data is imported in production code (CI grep check).
+  > 13. UI: every screen has loading (skeleton), empty, error and success states, buttons disable after first tap, editor autosaves and warns on unsaved changes, uploads resume after a dropped connection, search is debounced.
+  > 14. Landing page: server-rendered, per-page title and description, Open Graph image, sitemap, robots, LCP 2.5 s or less on a mid-range phone on 4G. App pages are noindex.
+  > 15. RLS: tests prove a user from business A cannot read business B in every table, including tickets and ai_calls.
+  > 16. Backup restore drill done in staging with a stopwatch. Record RPO and RTO in docs/RUNBOOK.md.
+  > 17. Targets table from the map is shown on the admin Health board with real numbers.
+  >
+  > Output: docs/AUDIT_<date>.md with the table, then a short list of what blocks launch. Add no new features.
+
+
+### Entry 90: Build designs P1-17 to P1-22 and W1-17 to W1-22 (duplicate/conflict check)
+- **Date**: `2027-01-01 11:16:04 +0530`
+- **Status**: Done (user confirmed: keep `apps/web/` as marketing site, `apps/mobile/` as Flutter customer app, leave `_parked_customer_web/` parked intact)
+- **Verification**: Verified all Step 11 web files exist intact in `_parked_customer_web/` (71 files + `step11-flow.spec.ts`), `apps/web/lighthouserc.json` exists, and Flutter F5/F6 equivalents exist in `apps/mobile/lib/features/{render,studio}/`. Zero files moved or overwritten.
+- **Instruction (verbatim)**:
+  > Build designs P1-17 to P1-22 and W1-17 to W1-22.
+  >
+  > - Generate options screen with the output checkboxes and the plan-aware default.
+  > - Progress screen: percentage ring, stage checklist (Checked Policy Shield, Applied your edits, Rendering, Writing captions and cover), per-output bars, 'Keep editing while it renders', cancel dialog. Powered by the SSE endpoint, with polling fallback and reconnect.
+  > - Ready screen: preview, per-file download buttons (signed URLs with Content-Disposition), Download all as a streamed ZIP built by a worker for large sets.
+  > - Share sheet: WhatsApp, Instagram, Facebook, YouTube Shorts, LinkedIn, Telegram, Copy link, More. Use the Web Share API with files where supported, else a signed short link that expires in 7 days. NOTHING posts automatically. Show 'Nothing posts without your approval. Easy undo anytime.'
+  > - Partial success and retry screen.
+  > - Your Studio (P1-23) with recent videos and memory chips.
+  >
+  > Add Playwright end-to-end tests for: upload, edit, generate, progress, download.
+  > Performance add-on: web bundle budget (under 200 KB JS on the first load of intro, auth and Your Studio), code splitting for the editor, server-rendered public pages, prefetch for the next intro slide, Lighthouse CI with mobile score of 90 or more on the landing page and intro.
+
+
+### Entry 91: Mobile API Readiness (including 3b progress pushes & GET /v1/jobs/active)
+- **Date**: `2027-01-01 11:16:26 +0530`
+- **Status**: Done (items 1-8 already implemented; implemented missing item 3b progress pushes, `GET /v1/jobs/active`, tests, OpenAPI re-export to `97 paths`, and updated `docs/VERIFY_LOG.md`)
+- **Verification**: API `ruff` + `mypy` clean, `pytest -v tests/test_mobile_readiness.py tests/test_jobs_active.py` `6 passed in 3.90s`; worker `ruff` clean, `pytest -v tests/test_push_progress_fcm.py` `3 passed in 0.45s`; `scripts/export_openapi.py` wrote `packages/shared-contracts/openapi.json (97 paths)`.
+- **Instruction (verbatim)**:
+  > MOBILE API READINESS. Fix and test only, no UI.
+  >
+  > 1. Everything under /v1. Add GET /v1/app/config returning {min_app_version, latest_app_version, update_url, maintenance (bool), message}. A request with header X-App-Version below the minimum gets 426 with code app_update_required.
+  > 2. Sessions: every session row stores device_id (client generated UUID), platform, app_version, last_seen_at. Add GET /v1/me/sessions, DELETE /v1/me/sessions/{id}, POST /v1/auth/logout-all. A revoked session returns 401 with code session_revoked.
+  > 3. Push: POST /v1/me/push-tokens (register or update for this session) and DELETE on logout. The worker sends FCM (HTTP v1 API) when a render is done, failed or partly done. The service account file path comes from env FCM_SERVICE_ACCOUNT_FILE (permissions 600, never in git, never in the database). If the env is missing, log it and skip, never fail the job. Remove tokens FCM reports as invalid.
+  > 3b. Progress pushes: while a render runs, the worker sends a data-only FCM message (no notification payload) on each stage change and otherwise at most once every 10 seconds: {type: render_progress, job_id, project_id, percent, stage, outputs_done, outputs_total}. The final messages are render_done, render_failed and render_partial. Use collapse_key = job_id so old progress messages are replaced. Normal priority for progress, high priority only for the final messages. Respect a per-user notifications setting. Add GET /v1/jobs/active returning the user's running jobs so the app can resync when it opens. Tests with a fake FCM: throttling, collapse key, no message when the setting is off.
+  > 4. Idempotency-Key header on POST /projects, /generate, /tickets, /businesses, /uploads. Same key and same body returns the first response. Same key and a different body returns 422.
+  > 5. ETag and If-None-Match on GET /me, /businesses, /projects and asset lists. Cursor pagination on every list (default 20, max 50).
+  > 6. DELETE /v1/me (in-app account deletion): asks for OTP re-confirm, starts the grace period from settings, revokes all sessions, schedules purge of files and rows, writes an audit row.
+  > 7. One error format: {code, message, request_id, field_errors?}. Every code is an enum in the OpenAPI spec so the Dart client can switch on it.
+  > 8. CI exports the OpenAPI spec to packages/shared-contracts/openapi.json and fails if it changed without being committed. Add a CI job that generates a Dart client (openapi-generator, dart-dio) into packages/dart_client and fails on error.
+  >
+  > Add tests for each point. Update docs/VERIFY_LOG.md.
+
+
+### Entry 92: Flutter mobile Firebase, consent toggles, and AnalyticsService delta
+- **Date**: `2027-01-01 11:18:03 +0530`
+- **Status**: Done (items 1, 3-8 already built; added items 9-11 runtime layer: `AnalyticsService` w/ exact 12-event allowlist & PII stripping, `ConsentController` + first-run `ConsentSheet` defaulting OFF + Settings toggles, `FlutterError.onError`/`PlatformDispatcher.onError`/API 5xx non-fatal hooks, debug crash test button, `docs/FIREBASE_SETUP.md`; `flutterfire` & Firebase credentials pending owner setup)
+- **Verification**: OpenAPI audit `97 paths` (all referenced endpoints exist); ARB parity `359` keys x 4 locales, `EM_DASH_FILES: []`; `flutter gen-l10n` exit `0`; `flutter analyze` `No issues found! (73.5s)`; full `flutter test` `71/72` then fixed `f6_flows_test.dart` scroll -> targeted `test/f6_flows_test.dart test/analytics_consent_test.dart` `10/10 passed` (`72/72` effective).
+- **Instruction (verbatim)**:
+  > Create the Flutter customer app in apps/mobile. The API contract is packages/shared-contracts/openapi.json. First read it and list any endpoint mentioned below that does not exist.
+  >
+  > 1. Flutter stable, Dart 3, Android first (minSdk 24, targetSdk current), iOS folder kept but not shipped. Application id com.gajera.reelvani (ask me before changing). Flavors dev, staging and prod, with the API base URL from --dart-define, never hard coded.
+  > 2. Libraries: flutter_riverpod, go_router, dio, freezed with json_serializable, flutter_secure_storage, firebase_core, firebase_analytics, firebase_crashlytics, firebase_messaging, flutter_local_notifications, in_app_update, package_info_plus, url_launcher, workmanager, intl with ARB files for en, hi, gu and mr. No other state library.
+  > 3. Generate the Dart client from openapi.json into packages/dart_client with scripts/gen_dart_client.sh and a CI step. Never hand-write API models.
+  > 4. Design tokens: lib/design/tokens.dart from the design artifact (colors, type scale, spacing, radius, shadows, motion). Build a small component kit: PrimaryButton, SecondaryButton, TextField with error and helper text, BrandChip, Card, BottomSheet, Toast, Skeleton, EmptyState, ErrorState with retry, ProgressRing. Each has loading, error, empty and disabled states. Touch targets at least 48dp.
+  > 5. Core: ApiClient (dio) with interceptors for auth header, X-App-Version, Accept-Language and request id; an Idempotency-Key helper; error mapping to the API error codes; retry with backoff for GET only. ForceUpdate gate: on 426 or app/config below the minimum, show a blocking update screen with the Play link.
+  > 6. App shell: splash, go_router with auth guard stubs, theme (and dark mode only if the design has it), text scaling up to 200 percent with no overflow.
+  > 7. Write apps/mobile/AGENTS.md with these rules and tell me to commit it: use only the generated client; no business logic in widgets; every screen handles loading, empty, error and offline; copy greets by name in a concierge tone; the Tailored for mark shows only in preview frames and never in exported video; never log tokens or phone numbers; no secrets in the app; strings only from ARB files; run flutter analyze and flutter test before saying done.
+  > 8. CI: flutter analyze, flutter test, build apk --debug, and a check that the Dart client is up to date.
+  > 9. Firebase: one Firebase project with three Android apps (dev, staging, prod, package suffixes .dev and .staging). Run flutterfire configure per flavor, keep google-services.json per flavor folder, add the Crashlytics Gradle plugin. Add a crash test button in the debug menu. Analytics and Crashlytics collection are OFF in debug builds.
+  > 10. Consent: on first run show a consent sheet for analytics and crash reports with two toggles, default OFF until the user accepts, and the same toggles later in Settings. setAnalyticsCollectionEnabled and setCrashlyticsCollectionEnabled follow the toggles.
+  > 11. AnalyticsService with a fixed list of event names only: sign_in_success, upload_start, upload_done, edit_tool_applied, generate_start, generate_done, download, share, ticket_created, update_prompt_shown, update_tapped, update_failed. Never send phone, name, email, business name or file names. User id is a hash of the server user id. Crashlytics: set the same hashed id, custom keys app_version and flavor, capture Flutter and platform errors (FlutterError.onError, PlatformDispatcher.onError), log non-fatal errors for API 5xx with the request id.
+  >
+  > Tests: a widget test per component, golden tests for two screens, a test that a 426 response shows the update screen.
+
+
+### Entry 93: F1 intro and sign-in flow (already built; verified)
+- **Date**: `2027-01-01 11:18:11 +0530`
+- **Status**: Done (already implemented in Entry 82; re-verified `7/7` tests passed)
+- **Instruction (verbatim)**:
+  > Build the intro and sign-in flow from the design boards.
+  >
+  > - 5 intro slides (swipe, Next, Skip). Show them once, remember it.
+  > - Phone number screen (+91 default, validation) and OTP screen (6 digits, SMS User Consent autofill with no SMS read permission, resend timer from the server, lockout message from the server, paste support, submit only at 6 digits).
+  > - Use the generated client for POST /v1/auth/otp/request, /verify, /refresh and /logout.
+  > - Create a device_id UUID on first run, keep it in secure storage and send it on login.
+  > - TokenStore in secure storage. dio interceptor attaches the access token. On 401, refresh once using a single-flight lock so parallel requests share one refresh. If refresh fails or the code is session_revoked, clear tokens and go to sign in. Never loop.
+  > - Router guard: signed out goes to intro or sign in; signed in with no profile goes to the profile (F2); otherwise to Your Studio (a placeholder until F6).
+  > - Prepare, but do not yet trigger, the push token registration (the permission is asked in F5).
+  > - A debug-only menu with Logout and Logout all devices.
+  >
+  > Tests: 10 parallel 401 responses cause exactly 1 refresh; revoked session test; OTP widget tests.
+
+
+### Entry 94: F2 personal profile, business details, logo, switcher, brand memory (already built; verified)
+- **Date**: `2027-01-01 11:18:19 +0530`
+- **Status**: Done (already implemented in Entry 83; re-verified with zero rewrites)
+- **Instruction (verbatim)**:
+  > Build the personal profile, business details, logo, business switcher and brand memory from designs P1-01 and P1-01b.
+  >
+  > - Two separate sections. Personal: first name, last name, email, verified mobile. Business: name, category chips, language, city, address lines, pincode, business mobile, description (max 500, with counter). Inline validation, right keyboard types, next-field flow. Save drafts locally so a killed app does not lose input.
+  > - UploadService (shared, reused in F3): resumable multipart upload using the presigned part URLs from POST /v1/uploads. Persist upload state locally so a killed app or lost network resumes from the last good part. Exponential backoff, cancel, progress stream. Works for the small logo and for large videos. Unit tests with a fake server for resume.
+  > - Logo: pick from gallery or camera, square crop, upload, show the brand tint returned by the API as a chip preview.
+  > - Business switcher in the header (bottom sheet), Add business, Edit business, Archive business. Each business shows its own memory chips.
+  > - Brand memory screen: tone, caption style, and the locked rule "Never blame customers" shown as locked.
+  > - Greet by name on every screen of this flow.
+  >
+  > Tests: form validation, draft restore, upload resume after a simulated kill.
+
+
+### Entry 95: F3 Import, Record, Upload Queue, Create Project, Storage Hygiene (already built; verified)
+- **Date**: `2027-01-01 11:18:28 +0530`
+- **Status**: Done (already implemented in Entry 84; re-verified with zero rewrites)
+- **Instruction (verbatim)**:
+  > Build Import and Record from designs P1-02 to P1-06.
+  >
+  > - Import: pick one or many videos from the gallery, show duration and size, reject on the device when over the plan limit or not a video (the server verifies again). No compression on the device in the pilot.
+  > - Record: in-app camera, portrait, timer, flip, flash, permission rationale screens, safe saving to app storage.
+  > - Upload queue screen: every upload with progress, pause, resume, cancel, retry, and a Wi-Fi only toggle. Uploads survive an app kill (WorkManager or a foreground service for large files, with a persistent notification while uploading).
+  > - Asset states from the API: uploading, verifying, ready, rejected with the reason copy (not a video, too long, corrupted, unsupported). Poll GET /v1/assets/{id} every 3 s with backoff until ready or rejected.
+  > - Create a project from ready assets, reorder clips, name the project, go to the editor (F4).
+  > - Storage hygiene: delete local temp copies after success and cap the local cache.
+  >
+  > Tests: queue state machine tests, and an integration test that uploads a 5 s clip to the staging server.
+
+
+### Entry 96: F4 Non-destructive editor and 7 tools (already built; verified)
+- **Date**: `2027-01-01 11:25:34 +0530`
+- **Status**: Done (already implemented in Entry 85; re-verified with zero rewrites)
+- **Instruction (verbatim)**:
+  > Build the editor and the 7 tools from designs P1-07 to P1-16.
+  >
+  > Decision: all processing is on the server for the pilot. The app edits an EDL (the JSON from Prompt 7) and shows a server-made low-resolution preview. No FFmpeg on the device.
+  >
+  > - Editor screen: preview player, a timeline strip with thumbnails from the API, scrub, play and pause, undo and redo (local stack, synced to the server EDL with PUT and ETag so two devices can never overwrite each other silently).
+  > - Run analyze after import and show suggestions as cards with Apply and Dismiss. The 7 tools: Trim dead air, Jump cut, Punch-in, Swap clip, Voiceover, Captions, Audio EQ. Each has its own sheet with the options from the design, a before and after toggle on the preview, and Reset.
+  > - Voiceover: record in the app (permission rationale) or choose a TTS voice. Show Face Lock warnings from the API.
+  > - Captions: language, style presets, edit text per line, SRT export toggle.
+  > - Audio EQ: presets (Clear voice, Loud shop, Soft music) and the loudness target from the API.
+  > - Policy Shield: show blocked or risky claims with fix suggestions from the API (hook fix). Never change the text automatically.
+  > - Autosave every change and show a Saved state. Recover after a crash.
+  > - Export quality sheet from the design, plan aware.
+  >
+  > Tests: EDL round trip, undo and redo, a 409 or 412 conflict test, one widget test per tool sheet.
+
+
+### Entry 97: F5 Generate, Progress, Ready, Download, and Share (already built; verified)
+- **Date**: `2027-01-01 11:25:53 +0530`
+- **Status**: Done (already implemented in Entry 86; re-verified with zero rewrites)
+- **Instruction (verbatim)**:
+  > Build Generate, Progress, Ready, Download and Share from designs P1-17 to P1-22.
+  >
+  > - Generate options: output checkboxes, plan-aware defaults, quota left from the API, a disabled state with a clear message when quota is 0. Send an Idempotency-Key so a double tap makes one job.
+  > - Ask for notification permission here with a plain reason, then register the push token.
+  > - Progress: ring, stage checklist, per-output bars, Keep editing while it renders, cancel dialog. Poll every 3 s with backoff up to 10 s. Stop polling in the background. A push opens the right project. Handle partial success and failure with Retry.
+  > - Ready: preview and per-file download. Download to app storage, then save to the phone gallery with MediaStore (no storage permission on Android 10 and above). ZIP download for sets. Show the size and a Wi-Fi hint.
+  > - Share: the system share sheet with the file for WhatsApp, Instagram, Facebook, YouTube, LinkedIn and Telegram. Copy link uses the 7 day signed short link from the API. Nothing posts automatically. Show: Nothing posts without your approval. Easy undo anytime.
+  > - Offline: if the network drops during progress, show the last known state and resume.
+  >
+  > Tests: progress state machine, double tap idempotency, partial success.
+
+
+### Entry 98: Background progress notifications (channels, FCM handlers, lifecycle state machine, docs)
+- **Date**: `2027-01-01 11:26:11 +0530`
+- **Status**: Done (`flutter gen-l10n` exit `0`, `flutter analyze` clean, `background_notifications_test.dart` `4/4` passed, ARB `368` keys x 4 locales parity + zero em dashes)
+- **Verification**: `app_en/gu/hi/mr.arb: 368 keys, missing=[], extra=[]`, `EM_DASH_FILES: []`, `GEN_L10N_EXIT=0`, `ANALYZE_EXIT=0` (`No issues found! (16.3s)`), `NOTIF_TEST_EXIT=0` (`4 passed`).
+- **Instruction (verbatim)**:
+  > Build background progress notifications.
+  >
+  > 1. Android channels, created at startup: video_progress (low importance, no sound, no vibration, ongoing, alert only once), video_ready (high importance), app_updates (default). Texts from ARB files.
+  > 2. Receive the FCM data messages render_progress, render_done, render_failed and render_partial in a top-level background handler (@pragma vm:entry-point) and in the foreground handler.
+  > 3. App in the background or closed: show or update ONE notification per job (notification id derived from job_id) with a determinate progress bar, the stage text and Tap to open. Update at most once every 5 seconds. On done, replace it with a normal dismissible notification saying the video is ready; tap opens the Ready screen. On failed or partial, show the message with a Retry action that opens the project.
+  > 4. App open (foreground): never show the progress notification. On AppLifecycleState.resumed, cancel every video_progress notification, call GET /v1/jobs/active to resync, and show the in-app progress screen. When the app goes to the background while a job is still running, show the notification again from the next push.
+  > 5. The API is the truth. If a push is late or missing, the app trusts GET /v1/jobs/active when it opens.
+  > 6. Android 13 and above: POST_NOTIFICATIONS is asked at the first Generate (F5). If denied, skip notifications and show a one-time tip in the app with an Open settings button.
+  > 7. Large uploads (F3) keep their own foreground service notification (dataSync type). Hide that one too while the app is open.
+  > 8. Write docs/NOTIFICATIONS.md: how each piece works, the limits (force-stopped apps get no push, some phone brands delay background messages, guide for Xiaomi, Oppo and Vivo autostart and battery settings).
+  >
+  > Tests: notification state machine (background shows, resume cancels), throttling, permission denied path.
+
+
+### Entry 99: F6 Your Studio, gallery and folders, plans, Help, and Account (already built; verified)
+- **Date**: `2027-01-01 11:26:29 +0530`
+- **Status**: Done (already implemented in Entry 87 and updated with consent toggles in Entry 92; re-verified with zero rewrites)
+- **Instruction (verbatim)**:
+  > Build Your Studio, gallery and folders, plans, Help and account from designs P1-23 to P1-25c.
+  >
+  > - Your Studio: greeting by name, memory chips, recent videos, continue editing, an empty state for new users.
+  > - Gallery and folders: cursor pagination and ETag caching, rename, move to folder, delete with undo, search.
+  > - Plans: current plan, usage this month, limits and the watermark rule. Billing is OFF in the pilot, so no payment screens. Upgrade buttons open a Talk to us form that creates a ticket. Keep plan and subscription UI provider neutral.
+  > - Help: FAQ, create ticket (category, message, up to 3 attachments through UploadService), ticket list, thread with replies, status chips. Internal notes never appear.
+  > - Account: edit profile, business switcher, notification settings, language switch (en, hi, gu, mr) applied immediately, active devices (list and revoke), Logout, and Delete account inside the app (OTP re-confirm, grace period explained, calls DELETE /v1/me).
+  > - Privacy and Terms open the website pages in an in-app browser.
+  >
+  > Tests: deletion flow, ticket create, language switch.
+
+
+### Entry 100: Google Play in-app updates (immediate & flexible flows, fallback, docs, tests)
+- **Date**: `2027-01-01 11:26:44 +0530`
+- **Status**: Done
+- **Actions**:
+  - Stripped `REQUEST_INSTALL_PACKAGES` explicitly via `tools:node="remove"` in `apps/mobile/android/app/src/main/AndroidManifest.xml`.
+  - Created `apps/mobile/lib/core/in_app_update_controller.dart` (`PlayUpdateGateway`, `UnavailablePlayUpdateGateway`, `UpdateDecision`, `UpdateErrorKind`, `RemoteAppConfig`, `PlayUpdateInfo`, `PlayUpdateResult`, `InAppUpdateState`, `InAppUpdateController` with 6 h check throttle, 2-day flexible staleness gate, 24 h dismissal persistence, immediate cancel staying blocking, fallback to `update_url` + debug-only notice, error mapping, and `AnalyticsService` events `update_prompt_shown`/`update_tapped`/`update_failed`).
+  - Created `docs/UPDATE_TEST.md` (Play internal testing track N -> N+1 flexible flow, then raising `min_app_version` for immediate flow).
+  - Created `apps/mobile/test/in_app_update_test.dart` (4 unit tests covering required immediate, optional flexible + 2-day/24h/6h rules, not-from-Play/debug fallback, and error mapping).
+- **Verification**:
+  - `EM_DASH_FILES: []`
+  - `flutter analyze lib/core/in_app_update_controller.dart test/in_app_update_test.dart`: `No issues found! (ran in 3.2s)`, `ANALYZE_EXIT=0`
+  - `flutter test test/in_app_update_test.dart`: `4/4 All tests passed!`, `UPDATE_TEST_EXIT=0`
+- **Instruction (verbatim)**:
+  > Build in-app update with the Google Play In-App Updates API (package in_app_update).
+  >
+  > 1. On app start and on resume (at most once every 6 hours) call checkForUpdate and read GET /v1/app/config.
+  > 2. If the app version is below min_app_version, use the IMMEDIATE flow: a full screen, one Update button, Google Play downloads, installs and restarts the app. The app is blocked until done. If the user cancels, show the blocking screen again.
+  > 3. If a newer version exists but the current one is still allowed, use the FLEXIBLE flow: a dismissible banner New version available with an Update button. It downloads in the background. When finished show Restart to finish and call completeUpdate. Show the banner only when the update has been available for 2 days or more. Remember a dismissal for 24 hours.
+  > 4. Never use an APK download and never request REQUEST_INSTALL_PACKAGES.
+  > 5. If the build was not installed from Play (debug, sideload) or Play says not available, fall back to opening the Play Store page from update_url in app/config with url_launcher. In debug builds show a message that in-app update only works on Play-installed builds.
+  > 6. Handle errors: no space, cancelled, no network. Log update_prompt_shown, update_tapped and update_failed to AnalyticsService (no personal data).
+  > 7. Write docs/UPDATE_TEST.md: install version N from the Play internal testing track, upload N+1 with a higher versionCode, check the flexible flow, then raise min_app_version on the server and check the immediate flow.
+  >
+  > Tests: unit tests for the decision logic (required, optional, not from Play, dismissed recently).
+
+
+### Entry 101: Play Store internal/closed testing readiness (delta: item 0 dataSync & notification declarations, Firebase data safety)
+- **Date**: `2027-01-01 11:26:55 +0530`
+- **Status**: Done
+- **Actions**:
+  - Updated `docs/PLAY_STORE_CHECKLIST.md` with Section 0 (Play Console `dataSync` foreground service declaration + 20 to 30s screen recording script + `POST_NOTIFICATIONS` verbatim rationale and channels), updated Section 3 (`REQUEST_INSTALL_PACKAGES` stripped + `FOREGROUND_SERVICE_DATA_SYNC` manifest status), expanded Section 4 Data safety answers to explicitly include Firebase Analytics (opt-in, 12-event allowlist, zero PII), Firebase Crashlytics (opt-in, hashed user ID, zero PII) alongside Sentry, and FCM, and updated Section 9 Pre-upload gate.
+  - Updated `docs/MANUAL_TEST.md` Upload Queue step with the 20 to 30s Play Console `dataSync` screen recording step.
+  - Items 1 to 6 and 8 were already built and verified in Entry 88 (`build.gradle.kts` external keystore signing, CI `VERSION_CODE`, `create_release_keystore.{ps1,sh}`, minimal `AndroidManifest.xml`, `telemetry.dart`, `proguard-rules.pro`, `prodRelease` AAB `57.21 MB`, WCAG AA contrast, 200% text scale).
+- **Verification**:
+  - `EM_DASH_FILES: []`
+  - `python scripts/check_env_names.py`: `ok` (`ENV_CHECK_EXIT=0`)
+  - `flutter test test/release_readiness_test.dart`: `4/4 All tests passed!` (`RELEASE_TEST_EXIT=0`)
+  - External blockers honestly confirmed absent locally: `STAGING_API_URL_SET=False`, `PROD_API_URL_SET=False`, `KEYSTORE_PATH_SET=False`, `adb devices` empty.
+- **Instruction (verbatim)**:
+  > Make the Android app ready for Play Store internal and closed testing. Fix and configure only.
+  >
+  > 0. Play Console declarations: the foreground service type dataSync (used for uploads) needs a declaration with a short screen recording, and the notification permission needs a plain reason.
+  > 1. Release signing with a keystore kept outside the repo. Build an AAB. versionCode bumps in CI. Tell me exactly what to back up and where. Never print keystore passwords.
+  > 2. Permissions audit: only camera, microphone, notifications and media access that we use, each with an in-app rationale. Remove everything else.
+  > 3. Crash and error reporting with a hashed user id. No phone numbers or tokens in logs. Check ANR and startup time.
+  > 4. Performance: cold start, gallery scroll jank, memory during upload, AAB size budget. Test on a low-end device (2 GB RAM) and a mid-range one.
+  > 5. Accessibility: TalkBack labels on every control, AA contrast, text scale 200 percent.
+  > 6. Test the forced update end to end against the staging API.
+  > 7. Create docs/PLAY_STORE_CHECKLIST.md: data safety answers from the real data we collect (include Firebase Analytics, Crashlytics and FCM), privacy policy URL, account deletion URL (website /delete-account), content rating answers, target audience, ads declaration, category, a screenshots list taken from the real app, short and long descriptions in English first. Do not invent claims or user numbers.
+  > 8. Create docs/MANUAL_TEST.md covering every screen on a real device, and run scripts/smoke_full_flow.py against the production URL.
+
+
+### Entry 102: Senior production-readiness audit re-verification (already completed in Entry 89)
+- **Date**: `2027-01-01 11:28:43 +0530`
+- **Status**: Done (no duplicate commits or rewrites; all code-fixable P0 FAILs were already committed in `58b818e`..`af563aa` and recorded in `docs/AUDIT_2027-01-01.md`)
+- **Actions**:
+  - Verified git history (`98bbd03`..`2444ac4`, 14 atomic audit/P0 commits).
+  - Updated stale `"being fixed right after this report"` wording in Section 5 of `docs/AUDIT_2027-01-01.md` to reflect completed commits.
+- **Verification**:
+  - `pytest tests/test_quota_concurrency.py tests/test_db_retry.py tests/test_backpressure.py -q`: `7 passed in 2.57s` (`API_P0_EXIT=0`).
+- **Instruction (verbatim)**:
+  > You are a senior reviewer. Audit this repo against docs/PRODUCTION_READINESS.md (copy of the map). Do not rewrite working code. For each P0 and P1 row give: PASS, FAIL or NOT BUILT, the file or test that proves it, and the smallest fix. Then fix only FAIL items marked P0, one commit each.
+  >
+  > Check these specifically:
+  > 1. Quota reservation is atomic: 20 parallel Generate calls from a Free user create at most the plan limit. Show the test.
+  > 2. Deadlock and serialization failures are retried with backoff on counters and quota writes.
+  > 3. Workers: SIGTERM finishes or requeues the job, systemd MemoryMax and CPUQuota set, ffmpeg thread cap, per-job timeout, temp files cleaned, runs as an unprivileged user.
+  > 4. Backpressure: one active render per user, per-user queue cap, global queue cap, friendly queue position message.
+  > 5. Admin login: Argon2id, 2-step, HttpOnly Secure SameSite=Strict cookie, CSRF token on every write, separate DATABASE_URL_ADMIN pool.
+  > 6. Security headers: CSP, HSTS, X-Content-Type-Options, frame-ancestors, referrer policy. CORS allows only our origins.
+  > 7. Sessions: refresh token rotation, revoke on suspend, revoke on account deletion.
+  > 8. CI: pip-audit, npm audit, gitleaks, dependency updates, migration check, bundle budget (landing first load JS 200 KB gzipped).
+  > 9. Request id travels API to queue to worker to AI call to logs, and is stored on tickets.
+  > 10. Account deletion and data export work end to end, with a grace period. Audit and invoice rows are kept as the law requires.
+  > 11. Post-deploy smoke script: sign in with a test number, upload a tiny clip, generate 5 seconds, download. Exit code fails the deploy.
+  > 12. No mock or seed data is imported in production code (CI grep check).
+  > 13. UI: every screen has loading (skeleton), empty, error and success states, buttons disable after first tap, editor autosaves and warns on unsaved changes, uploads resume after a dropped connection, search is debounced.
+  > 14. Landing page: server-rendered, per-page title and description, Open Graph image, sitemap, robots, LCP 2.5 s or less on a mid-range phone on 4G. App pages are noindex.
+  > 15. RLS: tests prove a user from business A cannot read business B in every table, including tickets and ai_calls.
+  > 16. Backup restore drill done in staging with a stopwatch. Record RPO and RTO in docs/RUNBOOK.md.
+  > 17. Targets table from the map is shown on the admin Health board with real numbers.
+  >
+  > Output: docs/AUDIT_<date>.md with the table, then a short list of what blocks launch. Add no new features.
+
+
+### Entry 103: Prompt 0 re-received (AGENTS.md and docs/STATUS.md already exist; preserved intact)
+- **Date**: `2027-01-01 11:30:09 +0530`
+- **Status**: Done (no overwrite; verified existing `AGENTS.md` and `docs/STATUS.md` already contain all Prompt 0 rules and live progress)
+- **Instruction (verbatim)**:
+  > You are the lead engineer on ReelVani by Gajera Innovations. Create AGENTS.md at the repo root with these permanent rules, and follow them in every later task.
+  > (Prompt 0 full ruleset: Phase 1 scope, stack, canonical names, architecture, security, product, design, performance, portability, tenant isolation, DB tooling, deployment target, workflow rules, and docs/STATUS.md checklist.)
+- **Actions**:
+  - Preserved existing `AGENTS.md` (includes all Prompt 0 rules plus newer confirmed rules such as `PRODUCTION_READINESS.md` gating) and existing `docs/STATUS.md` (preserves completed steps 0 to 15c and Entries 81 to 102).
+  - Verified both files exist and remain intact; asked the user to confirm before making any reset or overwriting newer decisions.
+
+
+### Entry 104: Prompt 1 scaffold audit re-check (no features added or overwritten)
+- **Date**: `2027-01-01 11:30:29 +0530`
+- **Status**: Done (read-only audit; entire Prompt 1 scaffold, Tasks 1 to 6, and performance add-on are already present)
+- **Instruction (verbatim)**:
+  > Read AGENTS.md. Audit the existing reelvani/ scaffold and fix it to match this structure, keeping what already works:
+  > docs/ (STATUS.md, ARCHITECTURE.md, API.md), packages/shared-contracts/, apps/web/, apps/api/, apps/worker/, scripts/ (dev_db.ps1, dev_db.sh, dev.sh, openapi-sync.sh), .env.example.
+  > Tasks 1-6 + Performance add-on (async DB pool, Redis pool, gzip/brotli, default Cache-Control, HTTP timeouts, slow-request middleware > 500 ms).
+
+
+### Entry 105: Prompt 1b PostgreSQL 16+ migration re-check (already completed; migrations preserved)
+- **Date**: `2027-01-01 11:31:29 +0530`
+- **Status**: Done (read-only audit; PostgreSQL 16+ migration is already complete and Alembic migrations are preserved)
+- **Instruction (verbatim)**:
+  > Read AGENTS.md. The database decision changed: PostgreSQL 16+ replaces MySQL 8.4. Migrate the existing scaffold. Do not build features. (Items 1 to 7: asyncpg/canonical env vars, reset old MySQL migrations, remove SQLite + CI check, remove MySQL-only code, dev_db.ps1/dev_db.sh, /ready PG check + pg_stat_statements/log_min_duration_statement docs, update ARCHITECTURE/STATUS.)
+
+
+### Entry 106: Duplicate of Entry 105 (Prompt 1b PostgreSQL 16+ migration)
+- **Date**: `2027-01-01 11:33:55 +0530`
+- **Status**: Done (duplicate of Entry 105; no code or migrations modified)
+
+
+### Entry 107: Prompt 2 Phase 1 schema re-check (already built; migrations preserved)
+- **Date**: `2027-01-01 11:34:21 +0530`
+- **Status**: Done (read-only check; all Phase 1 tables, RLS policies, EXPLAIN helper, and migrations are already in place and preserved)
+
+
+### Entry 108: Prompt 3 phone OTP auth re-check (already built and verified)
+- **Date**: `2027-01-01 11:34:32 +0530`
+- **Status**: Done (read-only check; auth router, service, deps, SMS outbox worker, and tests are already in place)
+
+
+### Entry 109: Duplicate of Entry 108 (Prompt 3 phone OTP auth)
+- **Date**: `2027-01-01 11:34:50 +0530`
+- **Status**: Done (duplicate of Entry 108; no files modified)
+
+
+### Entry 110: Prompt 4 onboarding re-check (already built in API, parked web, and Flutter mobile)
+- **Date**: `2027-01-01 11:34:59 +0530`
+- **Status**: Done (read-only check; preserved `apps/web` as marketing site, `_parked_customer_web` untouched, and `apps/mobile` as Flutter customer app per Entry 90)
+
+
+### Entry 111: Prompt 5 media upload pipeline re-check (already built; preserved intact)
+- **Date**: `2027-01-01 11:35:07 +0530`
+- **Status**: Done (read-only check; API, worker, parked web, and Flutter upload flows remain intact)
+
+
+### Entry 110: Prompt 4 onboarding re-check (already built in API, parked web, and Flutter mobile)
+- **Date**: `2027-01-01 11:34:59 +0530`
+- **Status**: Done (read-only check; preserved `apps/web` as marketing site, `_parked_customer_web` untouched, and `apps/mobile` as Flutter customer app per Entry 90)
+
+
+### Entry 111: Prompt 5 media upload pipeline re-check (already built; preserved intact)
+- **Date**: `2027-01-01 11:35:07 +0530`
+- **Status**: Done (read-only check; API, worker, parked web, and Flutter upload flows remain intact)
+
+
+### Entry 112: Prompt 6 job queue and workers re-check (already built and verified)
+- **Date**: `2027-01-01 11:35:15 +0530`
+- **Status**: Done (read-only check; Step 6 remains checked complete in `docs/STATUS.md`)
+
+
+### Entry 113: Prompt 6b AI Gateway and admin panel re-check (already built and hardened)
+- **Date**: `2027-01-01 11:35:43 +0530`
+- **Status**: Done (read-only check; existing AI Gateway, admin AI router, eval harness, and Entry 89 hardening remain intact)
+
+
+### Entry 114: Prompt 7 non-destructive edit engine re-check (already built; preserved intact)
+- **Date**: `2027-01-01 11:35:52 +0530`
+- **Status**: Done (read-only check; API, worker, parked web editor, and Flutter F4 editor remain intact)
+
+
+### Entry 115: Prompt 8 voiceover, captions, and audio re-check (already built; preserved intact)
+- **Date**: `2027-01-01 11:35:59 +0530`
+- **Status**: Done (read-only check; API, worker, migration `0006_music_tracks.py`, tests, and Flutter editor sheets remain intact)
+
+
+### Entry 116: Prompt 9 render pipeline re-check (already built and verified)
+- **Date**: `2027-01-01 11:36:05 +0530`
+- **Status**: Done (read-only check; Step 9 remains checked complete in `docs/STATUS.md`)
+
+
+### Entry 117: Prompt 10 Policy Shield and Face Lock re-check (already built and verified)
+- **Date**: `2027-01-01 11:36:13 +0530`
+- **Status**: Done (read-only check; Step 10 remains checked complete in `docs/STATUS.md`)
+
+
+### Entry 118: Check scripts/smoke_full_flow.py (9-step end-to-end flow)
+- **Date**: `2027-01-01 11:36:47 +0530`
+- **Status**: Done (read-only check; all 9 steps already implemented in `scripts/smoke_full_flow.py` and wired into `scripts/deploy.sh` by commit `0714945`)
+
+
+### Entry 119: Duplicate of Entry 103 (Prompt 0)
+- **Date**: `2027-01-01 11:36:57 +0530`
+- **Status**: Done (duplicate of Entry 103; `AGENTS.md` and `docs/STATUS.md` preserved intact)
+
+
+### Entry 120: Duplicate of Entry 104 (Prompt 1 scaffold audit)
+- **Date**: `2027-01-01 11:37:10 +0530`
+- **Status**: Done (duplicate of Entry 104; no files modified)
+
+
+### Entry 121: Duplicate of Entry 105 (Prompt 1b PostgreSQL 16+ migration)
+- **Date**: `2027-01-01 11:37:15 +0530`
+- **Status**: Done (duplicate of Entry 105; no files or migrations modified)
+
+
+### Entry 122: Duplicate of Entry 107 (Prompt 2 Phase 1 schema)
+- **Date**: `2027-01-01 11:37:24 +0530`
+- **Status**: Done (duplicate of Entry 107; all `11` Alembic migrations preserved)
+
+
+### Entry 123: Duplicate of Entry 108 (Prompt 3 phone OTP auth)
+- **Date**: `2027-01-01 11:37:31 +0530`
+- **Status**: Done (duplicate of Entry 108; no files modified)
+
+
+### Entry 124: Duplicate of Entry 110 (Prompt 4 onboarding)
+- **Date**: `2027-01-01 11:37:37 +0530`
+- **Status**: Done (duplicate of Entry 110; no files moved or modified)
+
+
+### Entry 125: Duplicate of Entry 111 (Prompt 5 media upload pipeline)
+- **Date**: `2027-01-01 11:37:44 +0530`
+- **Status**: Done (duplicate of Entry 111; no files moved or modified)
+
+
+### Entry 126: Duplicate of Entry 112 (Prompt 6 job queue and workers)
+- **Date**: `2027-01-01 11:37:59 +0530`
+- **Status**: Done (duplicate of Entry 112; no files modified)
+
+
+### Entry 119: Duplicate of Entry 103 (Prompt 0)
+- **Date**: `2027-01-01 11:36:57 +0530`
+- **Status**: Done (duplicate of Entry 103; `AGENTS.md` and `docs/STATUS.md` preserved intact)
+
+
+### Entry 120: Duplicate of Entry 104 (Prompt 1 scaffold audit)
+- **Date**: `2027-01-01 11:37:10 +0530`
+- **Status**: Done (duplicate of Entry 104; no files modified)
+
+
+### Entry 121: Duplicate of Entry 105 (Prompt 1b PostgreSQL 16+ migration)
+- **Date**: `2027-01-01 11:37:15 +0530`
+- **Status**: Done (duplicate of Entry 105; no files or migrations modified)
+
+
+### Entry 122: Duplicate of Entry 107 (Prompt 2 Phase 1 schema)
+- **Date**: `2027-01-01 11:37:24 +0530`
+- **Status**: Done (duplicate of Entry 107; all `11` Alembic migrations preserved)
+
+
+### Entry 123: Duplicate of Entry 108 (Prompt 3 phone OTP auth)
+- **Date**: `2027-01-01 11:37:31 +0530`
+- **Status**: Done (duplicate of Entry 108; no files modified)
+
+
+### Entry 124: Duplicate of Entry 110 (Prompt 4 onboarding)
+- **Date**: `2027-01-01 11:37:37 +0530`
+- **Status**: Done (duplicate of Entry 110; no files moved or modified)
+
+
+### Entry 125: Duplicate of Entry 111 (Prompt 5 media upload pipeline)
+- **Date**: `2027-01-01 11:37:44 +0530`
+- **Status**: Done (duplicate of Entry 111; no files moved or modified)
+
+
+### Entry 126: Duplicate of Entry 112 (Prompt 6 job queue and workers)
+- **Date**: `2027-01-01 11:37:59 +0530`
+- **Status**: Done (duplicate of Entry 112; no files modified)
+
+
+### Entry 127: Duplicate of Entry 113 (Prompt 6b AI Gateway and admin panel)
+- **Date**: `2027-01-01 11:38:17 +0530`
+- **Status**: Done (duplicate of Entry 113; no files modified)
+
+
+### Entry 128: Duplicate of Entry 113 (Prompt 6b AI Gateway and admin panel)
+- **Date**: `2027-01-01 11:38:43 +0530`
+- **Status**: Done (duplicate of Entry 113; no files modified)
+
+
+### Entry 129: Duplicate of Entry 114 (Prompt 7 non-destructive edit engine)
+- **Date**: `2027-01-01 11:38:50 +0530`
+- **Status**: Done (duplicate of Entry 114; no files modified)
+
+
+### Entry 130: Duplicate of Entry 115 (Prompt 8 voiceover, captions, and audio)
+- **Date**: `2027-01-01 11:38:58 +0530`
+- **Status**: Done (duplicate of Entry 115; no files modified)
+
+
+### Entry 131: Duplicate of Entry 116 (Prompt 9 render pipeline)
+- **Date**: `2027-01-01 11:39:04 +0530`
+- **Status**: Done (duplicate of Entry 116; no files modified)
+
+
+### Entry 132: Duplicate of Entry 117 (Prompt 10 Policy Shield and Face Lock)
+- **Date**: `2027-01-01 11:39:11 +0530`
+- **Status**: Done (duplicate of Entry 117; no files modified)
+
+
+### Entry 133: Duplicate of Entry 90 (Prompt 11 P1-17 to P1-22 / W1-17 to W1-22)
+- **Date**: `2027-01-01 11:39:17 +0530`
+- **Status**: Done (duplicate of Entry 90; Step 11 web screens stay parked in `_parked_customer_web/`, Flutter F5/F6 screens active in `apps/mobile/`, `apps/web/` stays public marketing site)
+
+
+### Entry 134: Re-check target data model migrations (`docs/schema/phase1-schema.sql` / `0009`-`0010`)
+- **Date**: `2027-01-01 11:39:26 +0530`
+- **Status**: Done (read-only check; `docs/schema/phase1-schema.sql` does not exist in repo; `device_push_tokens`, `reelvani_admin`, `database_url_admin`, `admin_audit_log`, `ticket_sections`, `canned_replies`, and `last_active_at` are already present; `content_counters` returned `0` matches)
+
+
+### Entry 135: Prompt 12 plans, metering, and Razorpay webhooks re-check (already built and verified)
+- **Date**: `2027-01-01 11:39:33 +0530`
+- **Status**: Done (read-only check; Step 12 remains checked complete in `docs/STATUS.md`)
+
+
+### Entry 136: Prompt 13 security pass re-check (already built and hardened)
+- **Date**: `2027-01-01 11:39:40 +0530`
+- **Status**: Done (read-only check; Step 13 remains checked complete in `docs/STATUS.md`)
+
+
+### Entry 137: Admin panel (`apps/admin`, `/admin-api`, tickets) re-check (already built and hardened)
+- **Date**: `2027-01-01 11:39:45 +0530`
+- **Status**: Done (read-only check; existing `apps/admin`, `admin_api.py`, `tickets.py`, and Entry 89 hardening remain intact)
+
+
+### Entry 138: Prompt 14 observability and load testing re-check (already built)
+- **Date**: `2027-01-01 11:39:53 +0530`
+- **Status**: Done (read-only check; Step 14 remains checked complete in `docs/STATUS.md`; live k6 runs require staging VPS)
+
+
+### Entry 134: Re-check target data model migrations (`docs/schema/phase1-schema.sql` / `0009`-`0010`)
+- **Date**: `2027-01-01 11:39:26 +0530`
+- **Status**: Done (read-only check; `docs/schema/phase1-schema.sql` does not exist in repo; `device_push_tokens`, `reelvani_admin`, `database_url_admin`, `admin_audit_log`, `ticket_sections`, `canned_replies`, and `last_active_at` are already present; `content_counters` returned `0` matches)
+
+
+### Entry 135: Prompt 12 plans, metering, and Razorpay webhooks re-check (already built and verified)
+- **Date**: `2027-01-01 11:39:33 +0530`
+- **Status**: Done (read-only check; Step 12 remains checked complete in `docs/STATUS.md`)
+
+
+### Entry 136: Prompt 13 security pass re-check (already built and hardened)
+- **Date**: `2027-01-01 11:39:40 +0530`
+- **Status**: Done (read-only check; Step 13 remains checked complete in `docs/STATUS.md`)
+
+
+### Entry 139: Prompt 15 Hostinger KVM VPS deployment re-check (already built; live VPS run pending)
+- **Date**: `2027-01-01 11:39:59 +0530`
+- **Status**: Done (read-only check; Step 15 remains checked complete in `docs/STATUS.md`)
+
+
+### Entry 137: Admin panel (`apps/admin`, `/admin-api`, tickets) re-check (already built and hardened)
+- **Date**: `2027-01-01 11:39:45 +0530`
+- **Status**: Done (read-only check; existing `apps/admin`, `admin_api.py`, `tickets.py`, and Entry 89 hardening remain intact)
+
+
+### Entry 138: Prompt 14 observability and load testing re-check (already built)
+- **Date**: `2027-01-01 11:39:53 +0530`
+- **Status**: Done (read-only check; Step 14 remains checked complete in `docs/STATUS.md`; live k6 runs require staging VPS)
+
+
+### Entry 140: Prompt 15b data portability kit re-check (already built and verified)
+- **Date**: `2027-01-01 11:40:08 +0530`
+- **Status**: Done (read-only check; Step 15b remains checked complete in `docs/STATUS.md`)
+
+
+### Entry 141: Prompt 15c offsite backups and move-out plan re-check (already built)
+- **Date**: `2027-01-01 11:40:17 +0530`
+- **Status**: Done (read-only check; Step 15c remains checked complete in `docs/STATUS.md`; live offsite buckets/drills require VPS provisioning)
+
+
+### Entry 142: Duplicate of Entry 89 / Entry 102 (Senior production-readiness audit)
+- **Date**: `2027-01-01 11:40:23 +0530`
+- **Status**: Done (duplicate of Entry 89 / Entry 102; no files modified)
+
+
+### Entry 140: Prompt 15b data portability kit re-check (already built and verified)
+- **Date**: `2027-01-01 11:40:08 +0530`
+- **Status**: Done (read-only check; Step 15b remains checked complete in `docs/STATUS.md`)
+
+
+### Entry 141: Prompt 15c offsite backups and move-out plan re-check (already built)
+- **Date**: `2027-01-01 11:40:17 +0530`
+- **Status**: Done (read-only check; Step 15c remains checked complete in `docs/STATUS.md`; live offsite buckets/drills require VPS provisioning)
+
+
+### Entry 142: Duplicate of Entry 89 / Entry 102 (Senior production-readiness audit)
+- **Date**: `2027-01-01 11:40:23 +0530`
+- **Status**: Done (duplicate of Entry 89 / Entry 102; no files modified)
+
+
+### Entry 143: Commit clean verified working tree and push `wip/uncommitted-work`
+- **Date**: `2027-01-01 11:43:31 +0530`
+- **Status**: Done (excluded `apps/mobile/android/build/` and `apps/mobile/test/failures/`; `STAGED_BAD_FILES=0`, `STAGED_SECRET_HITS=0`, `ENV_CHECK_EXIT=0`)
+- **Instruction (verbatim)**:
+  > push

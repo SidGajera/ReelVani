@@ -20,3 +20,9 @@ apps/web/AGENTS.md
 media-storage/*
 !media-storage/.gitkeep
 !media-storage/README.md
+# Android release signing secrets must never enter git
+*.jks
+*.keystore
+key.properties
+android/key.properties
+*.aab

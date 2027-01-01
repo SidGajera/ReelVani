@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reelvani_mobile/core/api_client.dart';
 import 'package:reelvani_mobile/core/error_mapper.dart';
 import 'package:reelvani_mobile/core/force_update.dart';
+import 'package:reelvani_mobile/core/token_store.dart';
 import 'package:reelvani_mobile/main.dart';
 
 class _Fake426Adapter implements HttpClientAdapter {
@@ -35,21 +35,17 @@ class _Fake426Adapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-class _FakeStorage extends FlutterSecureStorage {
-  const _FakeStorage();
+class _MemStore implements SecureKeyValueStore {
+  final Map<String, String> _data = {};
 
   @override
-  Future<String?> read({
-    required String key,
-    IOSOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    MacOsOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    return null;
-  }
+  Future<void> delete(String key) async => _data.remove(key);
+
+  @override
+  Future<String?> read(String key) async => _data[key];
+
+  @override
+  Future<void> write(String key, String value) async => _data[key] = value;
 }
 
 void main() {
@@ -66,7 +62,7 @@ void main() {
       baseUrl: 'https://api.example.com',
       appVersion: '0.1.0',
       localeCode: 'en',
-      secureStorage: const _FakeStorage(),
+      tokenStore: TokenStore(_MemStore()),
       httpClientAdapter: _Fake426Adapter(),
       onForceUpdate: (url, msg) {
         seenUrl = url;

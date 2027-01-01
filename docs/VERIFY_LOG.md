@@ -1,6 +1,33 @@
 # VERIFY LOG (ReelVani live verification results)
 
-Last updated: `2026-12-31` (IST)
+Last updated: `2027-01-01` (IST)
+
+## Mobile API Readiness (Points 1 to 8 + 3b, verified `2027-01-01`)
+
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| 1 | `/v1` prefix, `GET /v1/app/config`, `X-App-Version` below minimum -> `426 app_update_required` | **PASS** | `test_mobile_readiness.py::test_app_config_and_version_gate_426` PASSED |
+| 2 | Sessions (`device_id`, `platform`, `app_version`, `last_seen_at`), `GET /v1/me/sessions`, `DELETE /v1/me/sessions/{id}`, `POST /v1/auth/logout-all`, revoked -> `401 session_revoked` | **PASS** | `test_mobile_readiness.py::test_sessions_revoked_401_push_tokens_and_logout_all` PASSED |
+| 3 | `POST /v1/me/push-tokens` + DELETE on logout; FCM HTTP v1 via `FCM_SERVICE_ACCOUNT_FILE`; skip when missing; remove invalid tokens | **PASS** | `push_notify.py` + `test_push_progress_fcm.py::test_final_pushes_high_priority_collapse_key_and_remove_invalid_token` PASSED |
+| 3b | Data-only `render_progress` push (`NORMAL`, `collapse_key=job_id`, stage change or `>= 10 s` throttle), final `render_done`/`render_failed`/`render_partial` (`HIGH`), `notifications_enabled` opt-out, `GET /v1/jobs/active` | **PASS** | `push_notify.py` (`ProgressPushThrottler`, `send_render_progress_push`, `send_render_status_push`), `apps/api/app/routers/jobs.py` (`GET /v1/jobs/active`), `test_push_progress_fcm.py` (`3 passed in 0.45s`), `test_jobs_active.py` (`1 passed`) |
+| 4 | `Idempotency-Key` on `POST /projects`, `/generate`, `/tickets`, `/businesses`, `/uploads` (replay same body, `422` on mismatch) | **PASS** | `test_mobile_readiness.py::test_idempotency_key_replay_and_422_mismatch` PASSED |
+| 5 | `ETag`/`If-None-Match` on `GET /me`, `/businesses`, `/projects`, `/assets` + cursor pagination (default `20`, max `50`) | **PASS** | `test_mobile_readiness.py::test_etag_cursor_openapi_error_enum_and_ci_dart_job` PASSED |
+| 6 | `DELETE /v1/me` OTP re-confirm, grace period, revoke sessions, schedule purge, audit row | **PASS** | `test_mobile_readiness.py::test_delete_v1_me_otp_reconfirm_grace_revoke_and_audit` PASSED |
+| 7 | One error format `{code, message, request_id, field_errors?}` with `ErrorCode` enum in OpenAPI | **PASS** | `test_mobile_readiness.py::test_etag_cursor_openapi_error_enum_and_ci_dart_job` PASSED |
+| 8 | CI exports `packages/shared-contracts/openapi.json` (fails on drift) + `dart-client` CI job | **PASS** | `scripts/export_openapi.py` wrote `97 paths`; `.github/workflows/ci.yml` `repo-checks` + `dart-client` |
+
+### Raw verification output (`2027-01-01`)
+```text
+apps/api: ruff check app/routers/jobs.py tests/test_jobs_active.py -> All checks passed!
+apps/api: mypy app/routers/jobs.py -> Success: no issues found in 1 source file
+apps/api: pytest -v tests/test_mobile_readiness.py tests/test_jobs_active.py -> 6 passed, 8 warnings in 3.90s
+apps/worker: ruff check worker/tasks/push_notify.py tests/test_push_progress_fcm.py -> All checks passed!
+apps/worker: pytest -v tests/test_push_progress_fcm.py -> 3 passed in 0.45s
+scripts/export_openapi.py -> Wrote packages\shared-contracts\openapi.json (97 paths)
+```
+
+---
+
 Scope: **STAGE A (prove Prompts 0 to 10; fix only, no new features).**
 
 ## STAGE A summary table
