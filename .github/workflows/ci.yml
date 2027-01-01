@@ -64,6 +64,32 @@ jobs:
       - run: npm run typecheck
       - run: npm run test
       - run: npm audit --audit-level=high
+      - name: landing first-load JS budget (<= 200 KB gzipped)
+        run: |
+          npm run build
+          python3 -c "
+          import gzip, json, pathlib, sys
+          manifest = json.loads(pathlib.Path('.next/build-manifest.json').read_text(encoding='utf-8'))
+          files = set(manifest.get('rootMainFiles', []) + manifest.get('polyfillFiles', []))
+          app_m = pathlib.Path('.next/app-build-manifest.json')
+          if app_m.exists():
+              pages = json.loads(app_m.read_text(encoding='utf-8')).get('pages', {})
+              files.update(pages.get('/page', []))
+          total_gz = sum(len(gzip.compress(pathlib.Path('.next', f).read_bytes())) for f in files if f.endswith('.js') and pathlib.Path('.next', f).exists())
+          kb = round(total_gz / 1024, 1)
+          print(f'landing_first_load_js_gzip_kb={kb}')
+          sys.exit(1 if kb > 200.0 else 0)
+          "
+
+  admin-audit:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/admin } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm ci
+      - run: npm audit --audit-level=high
 
   repo-checks:
     runs-on: ubuntu-latest
@@ -86,6 +112,10 @@ jobs:
           ! grep -rEn "fetch\(" apps/web/src --include='*.ts' --include='*.tsx' | grep -v "lib/api-client.ts" || (echo "use api-client" && exit 1)
       - name: no em dashes in copy and docs
         run: "! grep -rln $'\\u2014' apps docs README.md || (echo 'em dash found' && exit 1)"
+      - name: no mock or seed data imported in production code
+        run: |
+          ! grep -rEn "from ['\"].*(mock|seed|sample)|import .*(mock|seed|sample)_?data|Sample data" apps/api/app apps/worker/worker apps/web/src apps/admin/src \
+            --include='*.py' --include='*.ts' --include='*.tsx' || (echo "mock/seed data found in production code" && exit 1)
       - name: no sqlite in code or dependencies
         run: |
           ! grep -rEin "sqlite|aiosqlite|sqlite3" apps/api apps/worker apps/web/src apps/web/package.json scripts segments \
